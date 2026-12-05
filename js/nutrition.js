@@ -237,6 +237,11 @@ export function searchFoods(q, limit = 30) {
 }
 export const foodByName = (name) => table?.find((f) => f.name === name) || null;
 
+// Produit scanné (Open Food Facts) présenté comme un aliment de la table.
+export function offFood(p) {
+  return { name: p.name, kcal: p.kcal, carbs: p.carbs, protein: p.protein, fat: p.fat, sugar: p.sugar, fiber: p.fiber, off: p, key: norm(p.name), tokens: tokens(p.name) };
+}
+
 // Ligne ignorée (titre de section, « selon goût » sans quantité…)
 export const isSkippable = (line) => line.startsWith('## ');
 
@@ -245,7 +250,8 @@ export function analyse(lines, saved = {}) {
     const p = parseLine(line);
     const prev = saved[line];
     const candidates = matchFoods(p.name);
-    let food = prev?.food ? foodByName(prev.food) : candidates[0] || null;
+    let food = prev?.off ? offFood(prev.off) : prev?.food ? foodByName(prev.food) : candidates[0] || null;
+    if (food?.off) candidates.unshift(food);
     if (prev && prev.food === null) food = null;
     let grams = prev && prev.grams != null ? prev.grams : p.grams;
     if (grams == null && !prev && p.qty == null && /(^| )(sel|poivre|epice|herbe|arome)/.test(norm(p.name))) grams = 0;

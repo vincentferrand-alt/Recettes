@@ -3,6 +3,7 @@ import { KNOWN_TAGS, blankRecipe, fromUrl, fromText, fromFile, scaleLine, normal
 import { resizeToJpeg, searchFreePhotos } from './photos.js';
 import * as shop from './shopping.js';
 import * as nutri from './nutrition.js';
+import { scanBarcode, fetchProduct } from './barcode.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -410,6 +411,7 @@ async function openCalc({ lines, servings, saved, onApply }) {
                 <select data-f="${i}" aria-label="Aliment Ciqual">
                   ${opts.map((f) => `<option value="${esc(f.name)}" ${x.food === f ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
                   <option value="__search">🔍 Chercher un autre aliment…</option>
+                  <option value="__scan">📷 Scanner le produit (code-barres)…</option>
                   <option value="__none" ${!x.food ? 'selected' : ''}>Ne pas compter</option>
                 </select>
                 <label class="calc-g"><input type="number" min="0" step="any" inputmode="decimal" data-g="${i}" value="${x.grams ?? ''}" placeholder="?"> g</label>
@@ -432,12 +434,29 @@ async function openCalc({ lines, servings, saved, onApply }) {
       </div>`;
     $('#c-cancel', dialog).onclick = () => dialog.close();
     $('#c-apply', dialog).onclick = () => {
-      const sources = Object.fromEntries(rows.map((x) => [x.line, { food: x.food ? x.food.name : null, grams: x.grams }]));
+      const sources = Object.fromEntries(rows.map((x) => [x.line, { food: x.food ? x.food.name : null, grams: x.grams, ...(x.food?.off ? { off: x.food.off } : {}) }]));
       dialog.close();
       onApply(nutri.totals(rows), sources);
     };
     $$('select[data-f]', dialog).forEach((sel) => sel.addEventListener('change', () => {
       const x = rows[+sel.dataset.f];
+      if (sel.value === '__scan') {
+        scanBarcode().then(async (code) => {
+          if (!code) return draw();
+          toast('Recherche du produit…');
+          try {
+            const prod = await fetchProduct(code);
+            x.food = nutri.offFood(prod);
+            x.candidates.unshift(x.food);
+            if (x.grams == null && /(\d+(?:[.,]\d+)?)\s*(g|ml)\b/i.test(prod.quantity)) {
+              x.grams = parseFloat(prod.quantity.match(/(\d+(?:[.,]\d+)?)/)[1].replace(',', '.'));
+            }
+            toast(`${prod.label} : ${Math.round(prod.kcal)} kcal pour 100 g`, 4000);
+          } catch (err) { toast(err.message, 5000); }
+          draw();
+        });
+        return;
+      }
       if (sel.value === '__search') {
         const box = $(`[data-s="${sel.dataset.f}"]`, dialog);
         box.hidden = false;

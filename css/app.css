@@ -386,3 +386,19 @@ dialog.sheet:has(.calc) { width: min(820px, calc(100vw - 24px)); }
 
 .calc-ctrl { flex-wrap: wrap; }
 .calc-ctrl select { flex: 1 1 220px; width: 100%; max-width: 100%; }
+
+/* ---------- Scanner de code-barres ---------- */
+.scanner { position: fixed; inset: 0; z-index: 100; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; background: #0d0b09; color: #fff; display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 16px calc(16px + var(--safe-b)); }
+.scanner-top { display: flex; justify-content: space-between; align-items: center; font: 650 18px var(--serif); }
+.scanner-top .icon-btn { color: #fff; }
+.scanner-view { position: relative; flex: 1; margin: 12px 0; border-radius: 18px; overflow: hidden; background: #000; display: grid; place-items: center; min-height: 240px; }
+.scanner-view video { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.scanner-frame { position: relative; width: min(78%, 420px); aspect-ratio: 2 / 1; border: 3px solid rgb(255 255 255 / .9); border-radius: 14px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .35); }
+.scanner-frame::after { content: ''; position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: #e0714d; box-shadow: 0 0 10px #e0714d; animation: scanline 1.6s ease-in-out infinite; }
+@keyframes scanline { 0%, 100% { transform: translateY(-28px); } 50% { transform: translateY(28px); } }
+@media (prefers-reduced-motion: reduce) { .scanner-frame::after { animation: none; } }
+.scanner-msg { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; margin: 0; padding: 0 16px; font-size: 15px; text-shadow: 0 1px 3px #000; }
+.scanner-manual { display: flex; gap: 8px; }
+.scanner-manual input { flex: 1; min-width: 0; border: 1px solid #3d362e; background: #26221d; color: #fff; border-radius: 999px; padding: 12px 16px; font-size: 17px; }
+
+.scanner::backdrop { background: #0d0b09; }
