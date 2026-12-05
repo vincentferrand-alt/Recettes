@@ -36,6 +36,10 @@ Bouton **Ajouter** :
 
 Sur une recette : « 🛒 Ajouter aux courses » (quantités ajustées au nombre de portions). La liste est rangée par rayon, partagée entre tous les appareils connectés (`data/courses.json`), et se coche au magasin.
 
+## Valeurs nutritionnelles
+
+Dans « Modifier », le bouton « ⚡ Calculer depuis les ingrédients » estime calories, glucides, protéines et lipides avec la table [Ciqual de l'Anses](https://ciqual.anses.fr/) (licence ouverte Etalab, fichier `data/ciqual.json`). Chaque aliment reconnu et chaque poids peut être corrigé.
+
 ## Photos
 
 - « Changer la photo » sur une recette : appareil photo, galerie, ou recherche de photos libres de droits (Openverse, Wikimedia Commons).

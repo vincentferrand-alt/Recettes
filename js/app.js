@@ -2,6 +2,7 @@ import * as store from './store.js';
 import { KNOWN_TAGS, blankRecipe, fromUrl, fromText, fromFile, scaleLine, normalizeTag } from './importers.js';
 import { resizeToJpeg, searchFreePhotos } from './photos.js';
 import * as shop from './shopping.js';
+import * as nutri from './nutrition.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -88,6 +89,7 @@ const fmtDate = (iso) => { try { return new Date(iso).toLocaleDateString('fr-FR'
 // ---------- Etat de l'accueil ----------
 const ui = { q: '', tags: new Set(), fav: false, by: '', sort: localStorage.getItem('recettes.sort') || 'az', scroll: 0 };
 let draft = null;
+let openCalcOnEdit = false;
 
 // ---------- Router ----------
 function route() {
@@ -307,6 +309,7 @@ function renderDetail(id) {
   });
   $('#btn-cook')?.addEventListener('click', () => cookMode(r));
   bindNutrition(r);
+  $('[data-calc]')?.addEventListener('click', () => { openCalcOnEdit = true; });
   $('#btn-shop')?.addEventListener('click', () => {
     const f = base ? servings / base : 1;
     openAddToShop(r, (r.ingredients || []).filter((l) => !l.startsWith('## ')).map((l) => scaleLine(l, f)), servings);
@@ -342,7 +345,7 @@ function macroRow(label, vals) {
   return `<tr><th scope="row">${label}</th>${MACROS.map(([k, , u]) => `<td>${fmtN(vals[k], u)}</td>`).join('')}</tr>`;
 }
 function nutritionHtml(r) {
-  if (!hasNutrition(r)) return `<p class="nutri-empty"><a href="#/edit/${encodeURIComponent(r.id)}">+ Ajouter les valeurs nutritionnelles</a></p>`;
+  if (!hasNutrition(r)) return `<p class="nutri-empty"><a href="#/edit/${encodeURIComponent(r.id)}" data-calc>⚡ Calculer les valeurs nutritionnelles</a></p>`;
   const saved = JSON.parse(localStorage.getItem(`nutri.${r.id}`) || '{}');
   const isPer100 = r.nutrition.per === '100g';
   return `
@@ -380,6 +383,91 @@ function bindNutrition(r) {
       : (perPart && weight && parts ? `Une part pèse environ ${Math.round(weight / parts)} g.` : '');
   };
   $$('input', box).forEach((i) => i.addEventListener('input', draw));
+  draw();
+}
+
+// ---------- Calcul automatique (Ciqual) ----------
+async function openCalc({ lines, servings, saved, onApply }) {
+  dialog.innerHTML = '<div class="sheet-inner"><h2>Calcul nutritionnel</h2><p class="lead">Chargement de la table Ciqual…</p></div>';
+  dialog.showModal();
+  try { await nutri.loadCiqual(); } catch (e) { dialog.querySelector('.lead').textContent = e.message; return; }
+  const rows = nutri.analyse(lines, saved);
+  const fmt1 = (v) => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  const draw = () => {
+    const t = nutri.totals(rows);
+    dialog.innerHTML = `
+      <div class="sheet-inner calc">
+        <h2>Calcul nutritionnel</h2>
+        <p class="lead">Vérifie l’aliment reconnu et le poids de chaque ingrédient. Tout se modifie.</p>
+        <div class="calc-rows">
+          ${rows.map((x, i) => {
+            const k = x.food && x.grams != null ? x.food.kcal * x.grams / 100 : null;
+            const c = x.food && x.grams != null ? (x.food.carbs || 0) * x.grams / 100 : null;
+            const opts = [...new Set([x.food, ...x.candidates].filter(Boolean))];
+            return `<div class="calc-row ${x.food && x.grams == null ? 'warn' : ''}" data-i="${i}">
+              <div class="calc-line">${esc(x.line)}</div>
+              <div class="calc-ctrl">
+                <select data-f="${i}" aria-label="Aliment Ciqual">
+                  ${opts.map((f) => `<option value="${esc(f.name)}" ${x.food === f ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
+                  <option value="__search">🔍 Chercher un autre aliment…</option>
+                  <option value="__none" ${!x.food ? 'selected' : ''}>Ne pas compter</option>
+                </select>
+                <label class="calc-g"><input type="number" min="0" step="any" inputmode="decimal" data-g="${i}" value="${x.grams ?? ''}" placeholder="?"> g</label>
+              </div>
+              <div class="calc-search" data-s="${i}" hidden><input type="search" placeholder="Ex. riz complet cru"><div class="calc-results"></div></div>
+              <div class="calc-res">${k == null ? (x.food ? '⚠️ indique le poids' : 'non compté') : `${Math.round(k)} kcal · ${fmt1(c)} g glucides`}</div>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="calc-total">
+          <div><b>Recette entière</b><span>${Math.round(t.kcal)} kcal · ${fmt1(t.carbs)} g glucides · ${fmt1(t.protein)} g protéines · ${fmt1(t.fat)} g lipides</span></div>
+          ${servings ? `<div><b>Par portion (${servings})</b><span>${Math.round(t.kcal / servings)} kcal · ${fmt1(t.carbs / servings)} g glucides</span></div>` : ''}
+          ${t.missing ? `<p class="warn-txt">⚠️ ${t.missing} ingrédient${t.missing > 1 ? 's' : ''} sans poids, donc pas compté${t.missing > 1 ? 's' : ''}.</p>` : ''}
+          <p class="hint">Source : Anses, table Ciqual. Poids des pièces et des cuillères estimés.</p>
+        </div>
+        <div class="sheet-actions">
+          <button class="btn" id="c-cancel">Annuler</button>
+          <button class="btn primary" id="c-apply">Utiliser ces valeurs</button>
+        </div>
+      </div>`;
+    $('#c-cancel', dialog).onclick = () => dialog.close();
+    $('#c-apply', dialog).onclick = () => {
+      const sources = Object.fromEntries(rows.map((x) => [x.line, { food: x.food ? x.food.name : null, grams: x.grams }]));
+      dialog.close();
+      onApply(nutri.totals(rows), sources);
+    };
+    $$('select[data-f]', dialog).forEach((sel) => sel.addEventListener('change', () => {
+      const x = rows[+sel.dataset.f];
+      if (sel.value === '__search') {
+        const box = $(`[data-s="${sel.dataset.f}"]`, dialog);
+        box.hidden = false;
+        const inp = $('input', box);
+        inp.value = x.parsed.name;
+        const show = () => {
+          const res = nutri.searchFoods(inp.value);
+          $('.calc-results', box).innerHTML = res.length
+            ? res.map((f) => `<button type="button" data-n="${esc(f.name)}">${esc(f.name)} <small>${Math.round(f.kcal)} kcal/100 g</small></button>`).join('')
+            : '<p class="hint">Aucun aliment. Essaie un seul mot.</p>';
+          $$('button', box).forEach((b) => { b.onclick = () => {
+            x.food = nutri.foodByName(b.dataset.n);
+            if (!x.candidates.includes(x.food)) x.candidates.unshift(x.food);
+            draw();
+          }; });
+        };
+        inp.oninput = show; show(); inp.focus();
+        return;
+      }
+      x.food = sel.value === '__none' ? null : nutri.foodByName(sel.value);
+      draw();
+    }));
+    $$('input[data-g]', dialog).forEach((inp) => inp.addEventListener('change', () => {
+      const v = inp.value.replace(',', '.');
+      rows[+inp.dataset.g].grams = v === '' ? null : Math.max(0, parseFloat(v));
+      const scroll = $('.sheet-inner', dialog).scrollTop;
+      draw();
+      $('.sheet-inner', dialog).scrollTop = scroll;
+    }));
+  };
   draw();
 }
 
@@ -633,6 +721,7 @@ function renderForm(r, isNew) {
       </div>
       <fieldset class="field nutri-form">
         <legend class="label">Valeurs nutritionnelles <span class="hint">(facultatif)</span></legend>
+        <button type="button" class="btn small primary" id="f-calc" style="margin-bottom:12px">⚡ Calculer depuis les ingrédients</button>
         <div class="row">
           <div class="field"><label for="f-nper">Valeurs pour</label>
             <select id="f-nper">
@@ -654,6 +743,22 @@ function renderForm(r, isNew) {
     </form>`;
 
   $('#f-nper').value = r.nutrition?.per || 'portion';
+  let nutritionSources = r.nutritionSources || null;
+  const runCalc = () => openCalc({
+    lines: $('#f-ing').value.split('\n').map((x) => x.trim()).filter(Boolean),
+    servings: parseFloat($('#f-serv').value) || null,
+    saved: nutritionSources || {},
+    onApply: (t, sources) => {
+      nutritionSources = sources;
+      $('#f-nper').value = 'recipe';
+      const r1 = (v) => (Math.round(v * 10) / 10).toString();
+      $('#f-kcal').value = Math.round(t.kcal); $('#f-carbs').value = r1(t.carbs); $('#f-prot').value = r1(t.protein); $('#f-fat').value = r1(t.fat);
+      $('fieldset.nutri-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast('Valeurs calculées. Pense à enregistrer.');
+    },
+  });
+  $('#f-calc').addEventListener('click', runCalc);
+  if (openCalcOnEdit) { openCalcOnEdit = false; setTimeout(runCalc, 300); }
   const drawThumb = () => {
     $('#f-thumb').innerHTML = imgHtml({ ...r, ...photo, tags: [...tags] });
     hydrateImages($('#f-thumb'));
@@ -704,6 +809,7 @@ function renderForm(r, isNew) {
     const nut = { per: $('#f-nper').value, kcal: dec('#f-kcal'), carbs: dec('#f-carbs'), protein: dec('#f-prot'), fat: dec('#f-fat') };
     out.nutrition = ['kcal', 'carbs', 'protein', 'fat'].some((k) => nut[k] != null) ? nut : null;
     out.weight = dec('#f-weight');
+    out.nutritionSources = out.nutrition ? nutritionSources : null;
     delete out.remoteImage; delete out.imageData;
     if (!out.title) return;
     if (isNew) out.id = store.newId(out.title);

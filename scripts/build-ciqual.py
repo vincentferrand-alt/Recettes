@@ -111,7 +111,7 @@ def num(v):
 
 foods = []
 for _, row in df.iterrows():
-    name = str(row[c_name]).strip()
+    name = re.sub(r"\s+", " ", str(row[c_name])).strip()
     if not name or name == "nan":
         continue
     vals = [num(row[c]) if c else None for c in (c_kcal, c_carbs, c_prot, c_fat, c_sugar, c_fiber)]

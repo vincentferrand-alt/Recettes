@@ -252,11 +252,56 @@
       "source": "flickr"
     },
     "source": "Notion",
-    "notes": "Réchauffage conseillé : micro-ondes. Ajouter 1 c. à soupe d’eau sur le riz, réchauffer à puissance moyenne (600-800 W) 2 à 3 minutes en mélangeant à mi-parcours.\nAlternative : poêle à feu doux avec 1 c. à soupe d’eau ou de lait de coco, 5 à 7 minutes en remuant.\nLe lait de coco supporte bien le réchauffage, mais éviter les températures trop élevées.\n\nCalories : « 50 calories par portion » dans Notion, sûrement une faute de frappe, à vérifier.",
+    "notes": "Réchauffage conseillé : micro-ondes. Ajouter 1 c. à soupe d’eau sur le riz, réchauffer à puissance moyenne (600-800 W) 2 à 3 minutes en mélangeant à mi-parcours.\nAlternative : poêle à feu doux avec 1 c. à soupe d’eau ou de lait de coco, 5 à 7 minutes en remuant.\nLe lait de coco supporte bien le réchauffage, mais éviter les températures trop élevées.\n\nValeurs nutritionnelles calculées avec la table Ciqual (Anses).",
     "favorite": false,
     "createdAt": "2025-01-25T20:52:00.000Z",
     "updatedAt": "2025-01-25T20:52:00.000Z",
-    "addedBy": "Vincent"
+    "addedBy": "Vincent",
+    "nutrition": {
+      "per": "recipe",
+      "kcal": 2634,
+      "carbs": 280.8,
+      "protein": 152.8,
+      "fat": 93.1
+    },
+    "nutritionSources": {
+      "300 g de riz basmati (60 g par portion)": {
+        "food": "Riz thaï ou basmati, cru",
+        "grams": 300
+      },
+      "500 g de poulet, filet ou aiguillettes (100 g par portion)": {
+        "food": "Poulet, filet sans peau cru",
+        "grams": 500
+      },
+      "3 carottes moyennes": {
+        "food": "Carotte, crue",
+        "grams": 375
+      },
+      "1 grande courgette": {
+        "food": "Courgette, chair et peau, crue",
+        "grams": 350
+      },
+      "1 poivron rouge moyen": {
+        "food": "Poivron rouge, cru",
+        "grams": 160
+      },
+      "250 ml de lait de coco": {
+        "food": "Lait de coco",
+        "grams": 242.5
+      },
+      "2,5 c. à café de curry en poudre": {
+        "food": "Curry, poudre",
+        "grams": 6.3
+      },
+      "2,5 c. à soupe d’huile d’olive": {
+        "food": "Huile d'olive vierge extra",
+        "grams": 33.8
+      },
+      "Sel, poivre": {
+        "food": "Poivre noir, poudre",
+        "grams": 0
+      }
+    }
   },
   {
     "id": "pudding-chia",
