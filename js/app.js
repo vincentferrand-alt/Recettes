@@ -2,6 +2,7 @@ import * as store from './store.js';
 import { KNOWN_TAGS, blankRecipe, fromUrl, fromText, fromFile, scaleLine, normalizeTag } from './importers.js';
 import { resizeToJpeg, searchFreePhotos } from './photos.js';
 import * as shop from './shopping.js';
+import * as planning from './planning.js';
 import * as nutri from './nutrition.js';
 import { scanBarcode, fetchProduct } from './barcode.js';
 
@@ -101,6 +102,7 @@ function route() {
   if (!view) return renderHome();
   if (view === 'r') return renderDetail(decodeURIComponent(id || ''));
   if (view === 'courses') return renderShopping();
+  if (view === 'semaine') return renderWeek(parseInt(id, 10) || 0);
   if (view === 'new') return renderForm(draft || blankRecipe(), true);
   if (view === 'edit') {
     const r = store.getRecipe(decodeURIComponent(id || ''));
@@ -256,6 +258,7 @@ function renderDetail(id) {
           </div>
           <div class="detail-actions">
             ${r.steps?.length ? `<button class="btn primary" id="btn-cook">${ICON.play} Mode cuisine</button>` : ''}
+            <button class="btn" id="btn-plan">📅 Planifier</button>
             ${(r.ingredients || []).length ? `<button class="btn" id="btn-shop">🛒 Ajouter aux courses</button>` : ''}
             <a class="btn" href="#/edit/${encodeURIComponent(r.id)}">${ICON.edit} Modifier</a>
             <button class="btn fav-btn ${r.favorite ? 'on' : ''}" id="btn-fav" aria-pressed="${!!r.favorite}">${ICON.heart} ${r.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}</button>
@@ -311,6 +314,7 @@ function renderDetail(id) {
   $('#btn-cook')?.addEventListener('click', () => cookMode(r));
   bindNutrition(r);
   $('[data-calc]')?.addEventListener('click', () => { openCalcOnEdit = true; });
+  $('#btn-plan')?.addEventListener('click', () => openPlan({ recipe: r, servings }));
   $('#btn-shop')?.addEventListener('click', () => {
     const f = base ? servings / base : 1;
     openAddToShop(r, (r.ingredients || []).filter((l) => !l.startsWith('## ')).map((l) => scaleLine(l, f)), servings);
@@ -1127,6 +1131,150 @@ shop.onShopChange((fromRemote) => {
 });
 updateCartBadge();
 
+// ---------- Planning de la semaine ----------
+const DAY = (d) => d.toLocaleDateString('fr-FR', { weekday: 'long' });
+const DAYSHORT = (d) => d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const defaultMeal = (r) => (r?.tags?.includes('Petit-déj') ? 'Petit-déj' : r?.tags?.includes('Snack') ? 'Snack' : new Date().getHours() < 14 ? 'Midi' : 'Soir');
+
+// openPlan({ recipe, servings }) : choisir le jour ; openPlan({ date }) : choisir la recette
+function openPlan({ recipe = null, servings = null, date = null }) {
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; });
+  const st = { recipe, date: date || planning.iso(days[0]), meal: defaultMeal(recipe), servings: servings || parseInt(recipe?.servings, 10) || 2, q: '' };
+  const recipeList = () => {
+    const q = norm(st.q);
+    return store.state.recipes.filter((x) => !q || norm(`${x.title} ${(x.tags || []).join(' ')}`).includes(q))
+      .sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || a.title.localeCompare(b.title, 'fr'));
+  };
+  const draw = () => {
+    dialog.innerHTML = `
+      <div class="sheet-inner plan-sheet">
+        <h2>${st.recipe ? `Planifier « ${esc(st.recipe.title)} »` : `Ajouter un repas · ${esc(cap(DAYSHORT(planning.fromIso(st.date))))}`}</h2>
+        ${st.recipe ? '' : `
+          <div class="search" style="margin:10px 0"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="pl-q" placeholder="Chercher une recette" value="${esc(st.q)}" autocomplete="off"></div>
+          <ul class="plan-pick">${recipeList().map((x) => `<li><button type="button" data-rid="${esc(x.id)}">${x.favorite ? '♥ ' : ''}${esc(x.title)}</button></li>`).join('') || '<li class="muted">Aucune recette</li>'}</ul>`}
+        ${st.recipe ? `
+          <h3>Quel jour ?</h3>
+          <div class="chips plan-days">${days.map((d) => { const v = planning.iso(d); return `<button type="button" class="chip" aria-pressed="${v === st.date}" data-date="${v}">${esc(cap(DAYSHORT(d)))}</button>`; }).join('')}</div>
+          <h3>Quel repas ?</h3>
+          <div class="chips">${planning.MEALS.map((m) => `<button type="button" class="chip" aria-pressed="${m === st.meal}" data-meal="${m}">${m}</button>`).join('')}</div>
+          <h3>Pour combien ?</h3>
+          <span class="servings"><button type="button" id="pl-minus" aria-label="Moins">−</button><output>${st.servings} pers.</output><button type="button" id="pl-plus" aria-label="Plus">+</button></span>
+          <div class="sheet-actions">
+            <button class="btn" id="pl-cancel">${date && !recipe ? 'Retour' : 'Annuler'}</button>
+            <button class="btn primary" id="pl-ok">Ajouter au planning</button>
+          </div>` : `<div class="sheet-actions"><button class="btn" id="pl-cancel">Annuler</button></div>`}
+      </div>`;
+    $('#pl-q', dialog)?.addEventListener('input', (e) => {
+      st.q = e.target.value;
+      const pos = e.target.selectionStart;
+      draw();
+      const i = $('#pl-q', dialog); i.focus(); i.setSelectionRange(pos, pos);
+    });
+    $$('[data-rid]', dialog).forEach((b) => b.onclick = () => {
+      st.recipe = store.getRecipe(b.dataset.rid);
+      st.meal = defaultMeal(st.recipe);
+      st.servings = parseInt(st.recipe.servings, 10) || 2;
+      draw();
+    });
+    $$('[data-date]', dialog).forEach((b) => b.onclick = () => { st.date = b.dataset.date; draw(); });
+    $$('[data-meal]', dialog).forEach((b) => b.onclick = () => { st.meal = b.dataset.meal; draw(); });
+    $('#pl-minus', dialog)?.addEventListener('click', () => { st.servings = Math.max(1, st.servings - 1); draw(); });
+    $('#pl-plus', dialog)?.addEventListener('click', () => { st.servings += 1; draw(); });
+    $('#pl-cancel', dialog).onclick = () => { if (date && !recipe && st.recipe) { st.recipe = null; draw(); } else dialog.close(); };
+    $('#pl-ok', dialog)?.addEventListener('click', () => {
+      planning.plan({ date: st.date, meal: st.meal, recipeId: st.recipe.id, title: st.recipe.title, servings: st.servings, by: myName() || undefined });
+      dialog.close();
+      toast(`Prévu ${DAY(planning.fromIso(st.date))} (${st.meal.toLowerCase()})`);
+      if (location.hash.startsWith('#/semaine')) renderWeek(weekOffset);
+    });
+  };
+  draw();
+  if (!dialog.open) dialog.showModal();
+}
+
+let weekOffset = 0;
+function renderWeek(offset = 0) {
+  weekOffset = offset;
+  document.title = 'Semaine · Recettes';
+  const days = planning.weekDays(offset);
+  const from = planning.iso(days[0]), to = planning.iso(days[6]);
+  const list = planning.inRange(from, to);
+  const today = planning.iso(new Date());
+  const label = offset === 0 ? 'Cette semaine' : offset === 1 ? 'Semaine prochaine' : offset === -1 ? 'Semaine dernière' : `Semaine du ${days[0].toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+  const range = `${days[0].toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${days[6].toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
+  const entryHtml = (e) => {
+    const r = store.getRecipe(e.recipeId);
+    return `<li class="plan-entry">
+      <a href="#/r/${encodeURIComponent(e.recipeId)}">
+        <span class="plan-thumb">${r ? imgHtml(r) : '<div class="placeholder">🍽️</div>'}</span>
+        <span class="plan-txt"><small>${esc(e.meal)}${e.servings ? ` · ${e.servings} pers.` : ''}${e.by ? ` · ${esc(e.by)}` : ''}</small><b>${esc(r?.title || e.title)}</b></span>
+      </a>
+      <button class="plan-del" data-del="${e.id}" aria-label="Retirer du planning">${ICON.x}</button>
+    </li>`;
+  };
+  app.innerHTML = `
+    <section class="week">
+      <a class="back" href="#/">${ICON.back} Recettes</a>
+      <div class="week-head">
+        <button class="icon-btn" id="wk-prev" aria-label="Semaine précédente">${ICON.back}</button>
+        <div><h1>${label}</h1><p>${range} · ${list.length} repas prévu${list.length > 1 ? 's' : ''}${store.getConfig().token ? ' · partagé' : ''}</p></div>
+        <button class="icon-btn flip" id="wk-next" aria-label="Semaine suivante">${ICON.back}</button>
+      </div>
+      ${offset !== 0 ? '<p style="text-align:center;margin:0 0 10px"><a href="#/semaine">Revenir à cette semaine</a></p>' : ''}
+      <div class="week-grid">
+        ${days.map((d) => {
+          const v = planning.iso(d);
+          const its = list.filter((e) => e.date === v);
+          return `<div class="day ${v === today ? 'today' : ''} ${v < today ? 'past' : ''}">
+            <h2>${esc(cap(DAY(d)))} <span>${d.getDate()}</span></h2>
+            <ul>${its.map(entryHtml).join('')}</ul>
+            <button class="day-add" data-add="${v}">+ Ajouter</button>
+          </div>`;
+        }).join('')}
+      </div>
+      ${list.length ? `<div class="detail-actions" style="margin-top:22px;justify-content:center">
+        <button class="btn primary" id="wk-shop">🛒 Ajouter la semaine aux courses</button>
+      </div>` : `<div class="empty"><h2>Rien de prévu</h2><p>Touche « + Ajouter » sur un jour, ou « 📅 Planifier » sur une recette.</p></div>`}
+    </section>`;
+  hydrateImages(app);
+  $('#wk-prev').onclick = () => go(`semaine/${offset - 1}`);
+  $('#wk-next').onclick = () => go(`semaine/${offset + 1}`);
+  $$('[data-add]').forEach((b) => b.onclick = () => openPlan({ date: b.dataset.add }));
+  $$('[data-del]').forEach((b) => b.onclick = () => { planning.remove([b.dataset.del]); renderWeek(offset); });
+  $('#wk-shop')?.addEventListener('click', () => openWeekShop(list.filter((e) => e.date >= (offset === 0 ? today : from)), label));
+}
+
+function openWeekShop(list, label) {
+  const merged = planning.mergeLines(planning.linesFor(list, store.getRecipe));
+  if (!merged.length) return toast('Ces recettes n’ont pas d’ingrédients');
+  const groups = shop.groupByAisle(merged.map((m, i) => ({ ...m, i, aisle: shop.aisleOf(m.text) })));
+  dialog.innerHTML = `
+    <div class="sheet-inner">
+      <h2>Courses · ${esc(label.toLowerCase())}</h2>
+      <p class="lead">${list.length} repas · quantités additionnées. Décoche ce que tu as déjà.</p>
+      ${groups.map(([aisle, its]) => `
+        <h3 class="pick-aisle">${shop.aisleEmoji(aisle)} ${esc(aisle)}</h3>
+        <ul class="shop-pick">${its.map((m) => `<li><label><input type="checkbox" data-i="${m.i}" ${aisle === 'Épices & condiments' ? '' : 'checked'}><span>${esc(m.text)}<small>${esc(m.recipes.join(', '))}</small></span></label></li>`).join('')}</ul>`).join('')}
+      <div class="sheet-actions">
+        <button class="btn" id="ws-cancel">Annuler</button>
+        <button class="btn primary" id="ws-ok">Ajouter</button>
+      </div>
+    </div>`;
+  dialog.showModal();
+  $('#ws-cancel', dialog).onclick = () => dialog.close();
+  $('#ws-ok', dialog).onclick = () => {
+    const picked = $$('input:checked', dialog).map((c) => merged[+c.dataset.i].text);
+    const n = shop.addItems(picked, { recipe: `Planning (${label.toLowerCase()})`, by: myName() || undefined });
+    dialog.close();
+    toast(n ? `${n} article${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses` : 'Rien à ajouter');
+  };
+}
+planning.onPlanChange((fromRemote) => {
+  if (fromRemote && location.hash.startsWith('#/semaine') && !dialog.open) renderWeek(weekOffset);
+});
+
 // ---------- Réglages ----------
 function fmtSync(d) {
   if (!d) return 'jamais';
@@ -1261,7 +1409,7 @@ function openSettings() {
     try {
       await store.testToken();
       toast('Connexion réussie ✓');
-      shop.refreshShop();
+      shop.refreshShop(); planning.refreshPlan();
       await store.refresh();
       await store.sync();
       dialog.close();
@@ -1272,7 +1420,7 @@ function openSettings() {
 async function connectAfterSetup() {
   try {
     await store.testToken();
-    shop.refreshShop();
+    shop.refreshShop(); planning.refreshPlan();
     await store.refresh();
     await store.sync();
     if (dialog.open) dialog.close();
@@ -1315,8 +1463,8 @@ store.subscribe(() => {
   });
 });
 
-window.addEventListener('online', () => { store.refresh(); shop.refreshShop(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { store.refresh(); shop.refreshShop(); } });
+window.addEventListener('online', () => { store.refresh(); shop.refreshShop(); planning.refreshPlan(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { store.refresh(); shop.refreshShop(); planning.refreshPlan(); } });
 
 // Partage vers l'appli (Android) : ?url=… ou ?text=…
 const params = new URLSearchParams(location.search);
@@ -1331,7 +1479,7 @@ if (setupMatch) {
 
 route();
 store.init().then(async () => {
-  shop.refreshShop();
+  shop.refreshShop(); planning.refreshPlan();
   if (sharedUrl) {
     history.replaceState(null, '', location.pathname + '#/');
     toast('Import de la recette partagée…', 6000);

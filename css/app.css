@@ -402,3 +402,37 @@ dialog.sheet:has(.calc) { width: min(820px, calc(100vw - 24px)); }
 .scanner-manual input { flex: 1; min-width: 0; border: 1px solid #3d362e; background: #26221d; color: #fff; border-radius: 999px; padding: 12px 16px; font-size: 17px; }
 
 .scanner::backdrop { background: #0d0b09; }
+
+/* ---------- Planning de la semaine ---------- */
+.week { max-width: 1280px; margin: 0 auto; }
+.week-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 12px; text-align: center; }
+.week-head h1 { margin: 0; font-family: Fraunces, serif; font-size: clamp(1.5rem, 4vw, 2.2rem); }
+.week-head p { margin: 2px 0 0; color: var(--ink-2); }
+.icon-btn.flip svg { transform: scaleX(-1); }
+.week-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 600px) { .week-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .week-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1500px) { .week { max-width: 1600px; } .week-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.day { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
+.day.today { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.day.past { opacity: .6; }
+.day h2 { margin: 0; font-size: 1rem; display: flex; justify-content: space-between; align-items: baseline; }
+.day h2 span { color: var(--ink-2); font-weight: 500; }
+.day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.plan-entry { display: flex; align-items: center; gap: 6px; background: var(--bg); border-radius: 12px; padding: 6px; }
+.plan-entry a { flex: 1; display: flex; gap: 8px; align-items: center; color: inherit; text-decoration: none; min-width: 0; }
+.plan-thumb { width: 44px; height: 44px; flex: none; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--line); }
+.plan-thumb img, .plan-thumb .placeholder { width: 100%; height: 100%; object-fit: cover; display: grid; place-items: center; font-size: 1.3rem; }
+.plan-txt { display: flex; flex-direction: column; min-width: 0; }
+.plan-txt b { font-weight: 600; font-size: .92rem; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.plan-txt small { color: var(--ink-2); font-size: .75rem; }
+.plan-del { flex: none; width: 32px; height: 32px; border: 0; background: none; color: var(--ink-2); border-radius: 50%; cursor: pointer; }
+.plan-del svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+.day-add { margin-top: auto; border: 1.5px dashed var(--line); background: none; color: var(--ink-2); border-radius: 12px; padding: 8px; font: inherit; cursor: pointer; }
+.day-add:hover { color: var(--accent); border-color: var(--accent); }
+.plan-sheet h3, .pick-aisle { margin: 14px 0 6px; font-size: .95rem; }
+.plan-days { flex-wrap: wrap; }
+.plan-pick { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
+.plan-pick button { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 12px 6px; font: inherit; color: inherit; cursor: pointer; }
+.plan-pick button:hover { background: var(--bg); }
+.shop-pick small { display: block; color: var(--ink-2); font-size: .75rem; }
