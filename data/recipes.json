@@ -121,19 +121,17 @@
       "Repas",
       "Airfryer"
     ],
-    "image": "images/chipolatas.jpg",
-    "photoQuery": "grilled sausages",
-    "imageCredit": {
-      "author": "Georgie Pauwels",
-      "license": "BY 2.0",
-      "link": "https://www.flickr.com/photos/53662163@N06/14415912362",
-      "source": "flickr"
-    },
+    "image": "",
+    "photoQuery": "sausages frying pan",
+    "imageCredit": null,
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : 100 g = 287 kcal · 60 g = 172 kcal (0 g de glucides).",
     "favorite": false,
     "createdAt": "2024-09-27T17:26:20.000Z",
-    "updatedAt": "2024-09-27T17:26:20.000Z"
+    "updatedAt": "2024-09-27T17:26:20.000Z",
+    "photoSkip": [
+      "https://www.flickr.com/photos/53662163@N06/14415912362"
+    ]
   },
   {
     "id": "poivrons-grilles",
@@ -158,19 +156,17 @@
       "Légumes",
       "Airfryer"
     ],
-    "image": "images/poivrons-grilles.jpg",
-    "photoQuery": "roasted red peppers",
-    "imageCredit": {
-      "author": "Vegan Feast Catering",
-      "license": "BY 2.0",
-      "link": "https://www.flickr.com/photos/25128194@N02/4909678690",
-      "source": "flickr"
-    },
+    "image": "",
+    "photoQuery": "roasted peppers",
+    "imageCredit": null,
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : 100 g = 20 kcal, 4 g de glucides.",
     "favorite": false,
     "createdAt": "2024-08-26T09:43:06.000Z",
-    "updatedAt": "2024-08-26T09:43:06.000Z"
+    "updatedAt": "2024-08-26T09:43:06.000Z",
+    "photoSkip": [
+      "https://www.flickr.com/photos/25128194@N02/4909678690"
+    ]
   },
   {
     "id": "poulet-curry-riz-legumes",
@@ -244,19 +240,17 @@
       "Petit-déj",
       "Light"
     ],
-    "image": "images/pudding-chia.jpg",
-    "photoQuery": "chia pudding",
-    "imageCredit": {
-      "author": "ljguitar",
-      "license": "BY 2.0",
-      "link": "https://www.flickr.com/photos/75218757@N00/4613282683",
-      "source": "flickr"
-    },
+    "image": "",
+    "photoQuery": "chia pudding berries",
+    "imageCredit": null,
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : chia 15 g = 66 kcal · lait d’amande 100 ml = 18 kcal · total 84 kcal, 1 g de glucides.",
     "favorite": false,
     "createdAt": "2024-08-19T10:03:30.000Z",
-    "updatedAt": "2024-08-19T10:03:30.000Z"
+    "updatedAt": "2024-08-19T10:03:30.000Z",
+    "photoSkip": [
+      "https://www.flickr.com/photos/75218757@N00/4613282683"
+    ]
   },
   {
     "id": "quinoa-pois-chiches-legumes-rotis",
@@ -293,7 +287,7 @@
       "Batch cooking"
     ],
     "image": "",
-    "photoQuery": "quinoa chickpea roasted vegetables bowl",
+    "photoQuery": "quinoa salad",
     "imageCredit": null,
     "source": "Notion",
     "notes": "450 calories par portion.\n\nRéchauffage conseillé : four. Préchauffer à 180 °C, couvrir la portion d’aluminium et réchauffer 10 à 15 minutes.\nAlternative : micro-ondes, avec 1 c. à soupe d’eau ou de jus de citron sur les légumes, 2 à 3 minutes à puissance moyenne (600-800 W).\nLe quinoa et les légumes rôtis restent plus croustillants au four.",

@@ -69,7 +69,9 @@ for (const r of recipes) {
   for (const src of [openverse, wikimedia]) {
     try { candidates = candidates.concat(await src(q)); } catch (e) { console.warn(`${r.id}: ${e.message}`); }
   }
+  const skip = new Set(r.photoSkip || []);
   for (const c of candidates) {
+    if (skip.has(c.credit.link) || skip.has(c.url)) continue;
     try {
       const buf = await download(c.url);
       const path = `images/${r.id}.jpg`;

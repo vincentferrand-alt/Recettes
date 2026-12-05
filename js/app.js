@@ -494,7 +494,12 @@ function openPhotoDialog(r, onDone) {
   dialog.showModal();
   const close = () => dialog.close();
   $('#ph-close', dialog).onclick = close;
-  $('#ph-remove', dialog)?.addEventListener('click', () => { onDone({ image: '', imageCredit: null }); close(); });
+  $('#ph-remove', dialog)?.addEventListener('click', () => { 
+    // on retient la photo refusée pour ne pas qu'elle revienne automatiquement
+    const photoSkip = [...(r.photoSkip || []), r.imageCredit?.link || r.image].filter((x) => x && /^https?:/.test(x));
+    onDone({ image: '', imageCredit: null, photoSkip });
+    close();
+  });
   $('#ph-file', dialog).addEventListener('change', async (e) => {
     const f = e.target.files[0];
     if (!f) return;
