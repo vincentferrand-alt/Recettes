@@ -3,7 +3,7 @@
   "id": "mxat1jlqkzhf4",
   "text": "Amandes ou noisettes",
   "aisle": "Épicerie",
-  "done": false,
+  "done": true,
   "recipe": "Amandes grillées",
   "recipeId": "amandes-grillees",
   "at": "2026-12-05T19:27:49.886Z"
@@ -12,7 +12,7 @@
   "id": "mxat1jlqxdb3g",
   "text": "Sel",
   "aisle": "Épices & condiments",
-  "done": false,
+  "done": true,
   "recipe": "Amandes grillées",
   "recipeId": "amandes-grillees",
   "at": "2026-12-05T19:27:49.886Z"
