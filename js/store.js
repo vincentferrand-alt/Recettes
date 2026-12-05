@@ -138,7 +138,7 @@ function sortRecipes(list) {
 // ---------- API GitHub ----------
 async function gh(path, opts = {}) {
   const c = getConfig();
-  const res = await fetch(`https://api.github.com/repos/${c.owner}/${c.repo}/${path}`, {
+  const res = await fetch(`https://api.github.com/repos/${c.owner}/${c.repo}${path ? `/${path}` : ''}`, {
     ...opts,
     headers: {
       Accept: 'application/vnd.github+json',

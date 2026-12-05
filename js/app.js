@@ -242,7 +242,7 @@ function renderDetail(id) {
           <button class="photo-btn" id="btn-photo">${ICON.camera} Changer la photo</button>
         </div>
         <div>
-          <h1>${esc(r.title)}</h1>
+          <h1>${esc(r.title)}${r.favorite ? ` <span class="fav-mark" title="Favori" aria-label="Favori">${ICON.heart}</span>` : ''}</h1>
           ${r.summary ? `<p class="summary">${esc(r.summary)}</p>` : ''}
           ${r.addedBy ? `<p class="author">Ajoutée par <b>${esc(r.addedBy)}</b>${r.createdAt ? ` le ${fmtDate(r.createdAt)}` : ''}${r.updatedBy && r.updatedBy !== r.addedBy ? ` · modifiée par ${esc(r.updatedBy)}` : ''}</p>` : ''}
           <div class="tags">${(r.tags || []).map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('')}</div>
@@ -255,7 +255,7 @@ function renderDetail(id) {
             ${r.steps?.length ? `<button class="btn primary" id="btn-cook">${ICON.play} Mode cuisine</button>` : ''}
             ${(r.ingredients || []).length ? `<button class="btn" id="btn-shop">🛒 Ajouter aux courses</button>` : ''}
             <a class="btn" href="#/edit/${encodeURIComponent(r.id)}">${ICON.edit} Modifier</a>
-            <button class="btn" id="btn-fav" aria-pressed="${!!r.favorite}">${ICON.heart} ${r.favorite ? 'Favori' : 'Ajouter aux favoris'}</button>
+            <button class="btn fav-btn ${r.favorite ? 'on' : ''}" id="btn-fav" aria-pressed="${!!r.favorite}">${ICON.heart} ${r.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}</button>
             ${navigator.share ? `<button class="btn ghost" id="btn-share" aria-label="Partager">${ICON.share}</button>` : ''}
           </div>
         </div>
@@ -266,6 +266,7 @@ function renderDetail(id) {
             ${base ? `<span class="servings"><button id="s-minus" aria-label="Moins de portions">−</button><output id="s-val">${base} pers.</output><button id="s-plus" aria-label="Plus de portions">+</button></span>` : ''}
           </h2>
           <ul class="ingredients" id="ing">${listItems(r.ingredients || [], 'ing')}</ul>
+          ${nutritionHtml(r)}
         </section>
         <section class="panel">
           <h2>Étapes</h2>
@@ -305,6 +306,7 @@ function renderDetail(id) {
     navigator.share({ title: r.title, text, url: location.href }).catch(() => {});
   });
   $('#btn-cook')?.addEventListener('click', () => cookMode(r));
+  bindNutrition(r);
   $('#btn-shop')?.addEventListener('click', () => {
     const f = base ? servings / base : 1;
     openAddToShop(r, (r.ingredients || []).filter((l) => !l.startsWith('## ')).map((l) => scaleLine(l, f)), servings);
@@ -315,6 +317,70 @@ function renderDetail(id) {
     toast('Recette supprimée');
     go('');
   });
+}
+
+// ---------- Valeurs nutritionnelles ----------
+// r.nutrition = { per: 'recipe' | 'portion' | '100g', kcal, carbs, protein, fat }, r.weight = poids du plat cuit (g)
+const MACROS = [['kcal', 'Calories', 'kcal'], ['carbs', 'Glucides', 'g'], ['protein', 'Protéines', 'g'], ['fat', 'Lipides', 'g']];
+const hasNutrition = (r) => r.nutrition && MACROS.some(([k]) => r.nutrition[k] != null && r.nutrition[k] !== '');
+function nutritionBases(r, parts, weight) {
+  const n = r.nutrition || {};
+  const vals = Object.fromEntries(MACROS.map(([k]) => [k, n[k] == null || n[k] === '' ? null : +n[k]]));
+  const mul = (f) => Object.fromEntries(MACROS.map(([k]) => [k, vals[k] == null || f == null ? null : vals[k] * f]));
+  let total = null, per100 = null;
+  if (n.per === 'recipe') total = vals;
+  if (n.per === 'portion' && r.servings) total = mul(r.servings);
+  if (n.per === '100g') per100 = vals;
+  if (total && weight) per100 = Object.fromEntries(MACROS.map(([k]) => [k, total[k] == null ? null : total[k] * 100 / weight]));
+  if (!total && per100 && weight) total = Object.fromEntries(MACROS.map(([k]) => [k, per100[k] == null ? null : per100[k] * weight / 100]));
+  const perPart = total && parts ? Object.fromEntries(MACROS.map(([k]) => [k, total[k] == null ? null : total[k] / parts])) : null;
+  return { total, per100, perPart };
+}
+const fmtN = (v, unit) => v == null ? '—' : `${unit === 'kcal' ? Math.round(v) : (Math.round(v * 10) / 10).toString().replace('.', ',')} ${unit}`;
+function macroRow(label, vals) {
+  if (!vals) return '';
+  return `<tr><th scope="row">${label}</th>${MACROS.map(([k, , u]) => `<td>${fmtN(vals[k], u)}</td>`).join('')}</tr>`;
+}
+function nutritionHtml(r) {
+  if (!hasNutrition(r)) return `<p class="nutri-empty"><a href="#/edit/${encodeURIComponent(r.id)}">+ Ajouter les valeurs nutritionnelles</a></p>`;
+  const saved = JSON.parse(localStorage.getItem(`nutri.${r.id}`) || '{}');
+  const isPer100 = r.nutrition.per === '100g';
+  return `
+    <div class="nutri" id="nutri">
+      <h3>Valeurs nutritionnelles</h3>
+      <div class="nutri-inputs">
+        ${isPer100 ? '' : `<label>Parts réalisées<input type="number" min="0.5" step="0.5" inputmode="decimal" id="n-parts" value="${saved.parts || r.servings || 1}"></label>`}
+        <label>Poids du plat cuit (g)<input type="number" min="1" inputmode="numeric" id="n-weight" value="${saved.weight || r.weight || ''}" placeholder="facultatif"></label>
+        <label>Ma part (g)<input type="number" min="1" inputmode="numeric" id="n-mine" value="${saved.mine || ''}" placeholder="${isPer100 ? 'ex. 150' : 'facultatif'}"></label>
+      </div>
+      <div class="nutri-table-wrap"><table class="nutri-table" id="n-table"></table></div>
+      <p class="hint" id="n-hint"></p>
+    </div>`;
+}
+function bindNutrition(r) {
+  const box = $('#nutri');
+  if (!box) return;
+  const draw = () => {
+    const parts = parseFloat($('#n-parts', box)?.value) || null;
+    const weight = parseFloat($('#n-weight', box).value) || null;
+    const mine = parseFloat($('#n-mine', box).value) || null;
+    localStorage.setItem(`nutri.${r.id}`, JSON.stringify({ parts: $('#n-parts', box)?.value, weight: $('#n-weight', box).value, mine: $('#n-mine', box).value }));
+    const { total, per100, perPart } = nutritionBases(r, parts, weight);
+    const minev = mine && per100 ? Object.fromEntries(MACROS.map(([k]) => [k, per100[k] == null ? null : per100[k] * mine / 100])) : null;
+    const used = MACROS.filter(([k]) => [total, per100, perPart].some((v) => v && v[k] != null));
+    const head = `<tr><th></th>${used.map(([, l]) => `<th scope="col">${l}</th>`).join('')}</tr>`;
+    const row = (label, vals, cls = '') => vals ? `<tr class="${cls}"><th scope="row">${label}</th>${used.map(([k, , u]) => `<td>${fmtN(vals[k], u)}</td>`).join('')}</tr>` : '';
+    $('#n-table', box).innerHTML = head
+      + row(parts ? `Par part (plat en ${String(parts).replace('.', ',')})` : 'Par part', perPart, 'main')
+      + row(`Ma part (${mine} g)`, minev, 'main')
+      + row('Pour 100 g', per100)
+      + row('Plat entier', total);
+    $('#n-hint', box).textContent = !per100
+      ? 'Indique le poids du plat cuit pour avoir les valeurs pour 100 g et pour ta part en grammes.'
+      : (perPart && weight && parts ? `Une part pèse environ ${Math.round(weight / parts)} g.` : '');
+  };
+  $$('input', box).forEach((i) => i.addEventListener('input', draw));
+  draw();
 }
 
 // ---------- Mode cuisine ----------
@@ -565,12 +631,29 @@ function renderForm(r, isNew) {
         <label for="f-source">Source <span class="hint">(lien ou livre)</span></label>
         <input type="text" id="f-source" value="${esc(r.source)}">
       </div>
+      <fieldset class="field nutri-form">
+        <legend class="label">Valeurs nutritionnelles <span class="hint">(facultatif)</span></legend>
+        <div class="row">
+          <div class="field"><label for="f-nper">Valeurs pour</label>
+            <select id="f-nper">
+              <option value="portion">1 portion</option>
+              <option value="recipe">la recette entière</option>
+              <option value="100g">100 g</option>
+            </select></div>
+          <div class="field"><label for="f-kcal">Calories (kcal)</label><input type="number" id="f-kcal" min="0" step="any" inputmode="decimal" value="${r.nutrition?.kcal ?? ''}"></div>
+          <div class="field"><label for="f-carbs">Glucides (g)</label><input type="number" id="f-carbs" min="0" step="any" inputmode="decimal" value="${r.nutrition?.carbs ?? ''}"></div>
+          <div class="field"><label for="f-prot">Protéines (g)</label><input type="number" id="f-prot" min="0" step="any" inputmode="decimal" value="${r.nutrition?.protein ?? ''}"></div>
+          <div class="field"><label for="f-fat">Lipides (g)</label><input type="number" id="f-fat" min="0" step="any" inputmode="decimal" value="${r.nutrition?.fat ?? ''}"></div>
+          <div class="field"><label for="f-weight">Poids du plat cuit (g)</label><input type="number" id="f-weight" min="0" step="any" inputmode="decimal" value="${r.weight ?? ''}"></div>
+        </div>
+      </fieldset>
       <div class="form-actions">
         <a class="btn" href="${isNew ? '#/' : `#/r/${encodeURIComponent(r.id)}`}">Annuler</a>
         <button class="btn primary" type="submit" id="f-save">Enregistrer</button>
       </div>
     </form>`;
 
+  $('#f-nper').value = r.nutrition?.per || 'portion';
   const drawThumb = () => {
     $('#f-thumb').innerHTML = imgHtml({ ...r, ...photo, tags: [...tags] });
     hydrateImages($('#f-thumb'));
@@ -617,6 +700,10 @@ function renderForm(r, isNew) {
       source: $('#f-source').value.trim(),
       ...photo,
     };
+    const dec = (id) => { const v = $(id).value.replace(',', '.'); return v === '' ? null : Math.max(0, parseFloat(v)); };
+    const nut = { per: $('#f-nper').value, kcal: dec('#f-kcal'), carbs: dec('#f-carbs'), protein: dec('#f-prot'), fat: dec('#f-fat') };
+    out.nutrition = ['kcal', 'carbs', 'protein', 'fat'].some((k) => nut[k] != null) ? nut : null;
+    out.weight = dec('#f-weight');
     delete out.remoteImage; delete out.imageData;
     if (!out.title) return;
     if (isNew) out.id = store.newId(out.title);

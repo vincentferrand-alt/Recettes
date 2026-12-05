@@ -30,11 +30,18 @@
       "source": "flickr"
     },
     "source": "Notion",
-    "notes": "Valeurs nutritionnelles : 10 amandes (10 g) = 61 kcal, 1,8 g de glucides.",
+    "notes": "Une portion de 10 amandes = 10 g (61 kcal, 1,8 g de glucides).",
     "favorite": true,
     "createdAt": "2024-09-14T11:12:36.000Z",
     "updatedAt": "2026-12-05T19:26:56.549Z",
-    "addedBy": "Vincent"
+    "addedBy": "Vincent",
+    "nutrition": {
+      "per": "100g",
+      "kcal": 610,
+      "carbs": 18,
+      "protein": null,
+      "fat": null
+    }
   },
   {
     "id": "aubergines-grillees",
@@ -99,11 +106,18 @@
       "source": "flickr"
     },
     "source": "Notion",
-    "notes": "Valeurs nutritionnelles : 100 g = 111 kcal, 4 g de glucides · 150 g = 167 kcal, 6 g de glucides.",
+    "notes": "",
     "favorite": false,
     "createdAt": "2024-09-14T10:19:32.000Z",
     "updatedAt": "2024-09-14T10:19:32.000Z",
-    "addedBy": "Vincent"
+    "addedBy": "Vincent",
+    "nutrition": {
+      "per": "100g",
+      "kcal": 111,
+      "carbs": 4,
+      "protein": null,
+      "fat": null
+    }
   },
   {
     "id": "chipolatas",
@@ -133,14 +147,21 @@
       "source": "flickr"
     },
     "source": "Notion",
-    "notes": "Valeurs nutritionnelles : 100 g = 287 kcal · 60 g = 172 kcal (0 g de glucides).",
+    "notes": "",
     "favorite": false,
     "createdAt": "2024-09-27T17:26:20.000Z",
     "updatedAt": "2024-09-27T17:26:20.000Z",
     "photoSkip": [
       "https://www.flickr.com/photos/53662163@N06/14415912362"
     ],
-    "addedBy": "Vincent"
+    "addedBy": "Vincent",
+    "nutrition": {
+      "per": "100g",
+      "kcal": 287,
+      "carbs": 0,
+      "protein": null,
+      "fat": null
+    }
   },
   {
     "id": "poivrons-grilles",
@@ -174,14 +195,21 @@
       "source": "flickr"
     },
     "source": "Notion",
-    "notes": "Valeurs nutritionnelles : 100 g = 20 kcal, 4 g de glucides.",
+    "notes": "",
     "favorite": false,
     "createdAt": "2024-08-26T09:43:06.000Z",
     "updatedAt": "2024-08-26T09:43:06.000Z",
     "photoSkip": [
       "https://www.flickr.com/photos/25128194@N02/4909678690"
     ],
-    "addedBy": "Vincent"
+    "addedBy": "Vincent",
+    "nutrition": {
+      "per": "100g",
+      "kcal": 20,
+      "carbs": 4,
+      "protein": null,
+      "fat": null
+    }
   },
   {
     "id": "poulet-curry-riz-legumes",
@@ -265,14 +293,22 @@
       "source": "flickr"
     },
     "source": "Notion",
-    "notes": "Valeurs nutritionnelles : chia 15 g = 66 kcal · lait d’amande 100 ml = 18 kcal · total 84 kcal, 1 g de glucides.",
+    "notes": "Détail : chia 15 g = 66 kcal · lait d’amande 100 ml = 18 kcal.",
     "favorite": false,
     "createdAt": "2024-08-19T10:03:30.000Z",
     "updatedAt": "2024-08-19T10:03:30.000Z",
     "photoSkip": [
       "https://www.flickr.com/photos/75218757@N00/4613282683"
     ],
-    "addedBy": "Vincent"
+    "addedBy": "Vincent",
+    "nutrition": {
+      "per": "portion",
+      "kcal": 84,
+      "carbs": 1,
+      "protein": null,
+      "fat": null
+    },
+    "weight": 115
   },
   {
     "id": "quinoa-pois-chiches-legumes-rotis",
@@ -317,10 +353,17 @@
       "source": "flickr"
     },
     "source": "Notion",
-    "notes": "450 calories par portion.\n\nRéchauffage conseillé : four. Préchauffer à 180 °C, couvrir la portion d’aluminium et réchauffer 10 à 15 minutes.\nAlternative : micro-ondes, avec 1 c. à soupe d’eau ou de jus de citron sur les légumes, 2 à 3 minutes à puissance moyenne (600-800 W).\nLe quinoa et les légumes rôtis restent plus croustillants au four.",
+    "notes": "Réchauffage conseillé : four. Préchauffer à 180 °C, couvrir la portion d’aluminium et réchauffer 10 à 15 minutes.\nAlternative : micro-ondes, avec 1 c. à soupe d’eau ou de jus de citron sur les légumes, 2 à 3 minutes à puissance moyenne (600-800 W).\nLe quinoa et les légumes rôtis restent plus croustillants au four.",
     "favorite": false,
     "createdAt": "2025-01-25T20:52:09.000Z",
     "updatedAt": "2025-01-25T20:52:09.000Z",
-    "addedBy": "Vincent"
+    "addedBy": "Vincent",
+    "nutrition": {
+      "per": "portion",
+      "kcal": 450,
+      "carbs": null,
+      "protein": null,
+      "fat": null
+    }
   }
 ]
