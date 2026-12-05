@@ -72,8 +72,20 @@ function hydrateImages(root = app) {
   });
 }
 
+// ---------- Auteur ----------
+const myName = () => localStorage.getItem('recettes.me') || '';
+function ensureName() {
+  let n = myName();
+  if (!n) {
+    n = (prompt('Ton prénom ? Il sera affiché sur les recettes que tu ajoutes.', '') || '').trim();
+    if (n) localStorage.setItem('recettes.me', n);
+  }
+  return n;
+}
+const fmtDate = (iso) => { try { return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } };
+
 // ---------- Etat de l'accueil ----------
-const ui = { q: '', tags: new Set(), fav: false, sort: localStorage.getItem('recettes.sort') || 'az', scroll: 0 };
+const ui = { q: '', tags: new Set(), fav: false, by: '', sort: localStorage.getItem('recettes.sort') || 'az', scroll: 0 };
 let draft = null;
 
 // ---------- Router ----------
@@ -102,6 +114,7 @@ function filtered() {
   const q = norm(ui.q);
   let list = store.state.recipes.filter((r) => {
     if (ui.fav && !r.favorite) return false;
+    if (ui.by && (r.addedBy || '') !== ui.by) return false;
     for (const t of ui.tags) if (!r.tags?.includes(t)) return false;
     if (!q) return true;
     return norm(`${r.title} ${r.summary} ${(r.tags || []).join(' ')} ${(r.ingredients || []).join(' ')}`).includes(q);
@@ -122,6 +135,8 @@ function renderHome() {
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b, 'fr');
   });
   const favCount = all.filter((r) => r.favorite).length;
+  const authors = [...new Set(all.map((r) => r.addedBy).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  if (ui.by && !authors.includes(ui.by)) ui.by = '';
 
   app.innerHTML = `
     <section class="hero">
@@ -138,14 +153,21 @@ function renderHome() {
     </div>
     <div class="result-meta">
       <span id="count"></span>
+      <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+      ${authors.length ? `<select id="by" aria-label="Ajoutées par">
+        <option value="">Ajoutées par tout le monde</option>
+        ${authors.map((a) => `<option value="${esc(a)}">Ajoutées par ${esc(a)}</option>`).join('')}
+      </select>` : ''}
       <select id="sort" aria-label="Trier">
         <option value="az">A → Z</option>
         <option value="recent">Plus récentes</option>
         <option value="time">Plus rapides</option>
       </select>
+      </span>
     </div>
     <div class="grid" id="grid"></div>`;
   $('#sort').value = ui.sort;
+  if ($('#by')) { $('#by').value = ui.by; $('#by').addEventListener('change', (e) => { ui.by = e.target.value; renderGrid(); }); }
   renderGrid();
 
   $('#q').addEventListener('input', (e) => { ui.q = e.target.value; renderGrid(); });
@@ -180,6 +202,7 @@ function renderGrid() {
         <div class="card-meta">
           ${(r.prepTime || r.cookTime) ? `<span>⏱ ${fmtTime((r.prepTime || 0) + (r.cookTime || 0))}</span>` : ''}
           ${r.servings ? `<span>👤 ${r.servings}</span>` : ''}
+          ${r.addedBy ? `<span class="card-author">par ${esc(r.addedBy)}</span>` : ''}
         </div>
         <div class="tags">${(r.tags || []).slice(0, 4).map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('')}</div>
       </div>
@@ -219,6 +242,7 @@ function renderDetail(id) {
         <div>
           <h1>${esc(r.title)}</h1>
           ${r.summary ? `<p class="summary">${esc(r.summary)}</p>` : ''}
+          ${r.addedBy ? `<p class="author">Ajoutée par <b>${esc(r.addedBy)}</b>${r.createdAt ? ` le ${fmtDate(r.createdAt)}` : ''}${r.updatedBy && r.updatedBy !== r.addedBy ? ` · modifiée par ${esc(r.updatedBy)}` : ''}</p>` : ''}
           <div class="tags">${(r.tags || []).map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('')}</div>
           <div class="facts">
             ${r.prepTime ? `<div class="fact">Préparation<b>${fmtTime(r.prepTime)}</b></div>` : ''}
@@ -287,43 +311,195 @@ function renderDetail(id) {
 }
 
 // ---------- Mode cuisine ----------
+// Repère les durées dans une étape : "7 minutes", "15 à 20 min", "2 heures", "1 h 30".
+export function findDurations(text) {
+  const out = [];
+  const re = /(\d+(?:[.,]\d+)?)\s*(?:(?:à|-|ou)\s*(\d+(?:[.,]\d+)?)\s*)?(h(?:eures?)?|min(?:utes?|tes?)?|mn|s(?:ec(?:ondes?)?)?)\b(?:\s*(\d{1,2})(?!\s*°))?/gi;
+  let m;
+  while ((m = re.exec(text))) {
+    const unit = m[3].toLowerCase();
+    const n = parseFloat((m[2] || m[1]).replace(',', '.')); // on prend la durée haute
+    let sec = unit.startsWith('h') ? n * 3600 : unit.startsWith('s') ? n : n * 60;
+    if (unit.startsWith('h') && m[4]) sec += parseInt(m[4], 10) * 60;
+    if (sec >= 10 && sec <= 24 * 3600) out.push({ sec: Math.round(sec), label: m[0].trim() });
+  }
+  return out;
+}
+const fmtClock = (s) => {
+  s = Math.max(0, Math.ceil(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+};
+
+// Minuteurs : continuent quand on change d'étape, sonnent et vibrent à la fin.
+const timers = [];
+let audioCtx;
+function unlockAudio() {
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
+}
+function ring() {
+  navigator.vibrate?.([400, 200, 400, 200, 400]);
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  for (let i = 0; i < 6; i++) {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = i % 2 ? 660 : 880;
+    g.gain.setValueAtTime(0.0001, t0 + i * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.4, t0 + i * 0.35 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.35 + 0.3);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0 + i * 0.35); o.stop(t0 + i * 0.35 + 0.32);
+  }
+}
+function startTimer(label, sec) {
+  unlockAudio();
+  if (window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  timers.push({ id: Math.random().toString(36).slice(2), label, total: sec, end: Date.now() + sec * 1000, paused: null, done: false });
+  drawTimers();
+}
+function drawTimers() {
+  const bar = $('#cook-timers');
+  if (!bar) return;
+  bar.innerHTML = timers.map((t) => {
+    const left = t.paused ?? (t.end - Date.now()) / 1000;
+    return `<div class="timer ${t.done ? 'ring' : ''}" data-id="${t.id}">
+      <span class="t-label">${esc(t.label)}</span>
+      <b class="t-time">${t.done ? 'Terminé !' : fmtClock(left)}</b>
+      ${t.done ? '' : `<button class="t-btn" data-act="pause" aria-label="${t.paused != null ? 'Reprendre' : 'Pause'}">${t.paused != null ? '▶' : '❚❚'}</button>
+      <button class="t-btn" data-act="plus" aria-label="Ajouter une minute">+1</button>`}
+      <button class="t-btn" data-act="stop" aria-label="Arrêter">✕</button>
+    </div>`;
+  }).join('');
+  bar.hidden = !timers.length;
+}
+function tickTimers() {
+  let changed = false;
+  for (const t of timers) {
+    if (t.done || t.paused != null) continue;
+    if (Date.now() >= t.end) {
+      t.done = true; changed = true;
+      ring();
+      if (document.hidden && window.Notification?.permission === 'granted') {
+        navigator.serviceWorker?.ready.then((reg) => reg.showNotification('⏰ Minuteur terminé', { body: t.label, tag: t.id, requireInteraction: true })).catch(() => {});
+      }
+    }
+  }
+  const bar = $('#cook-timers');
+  if (!bar) return;
+  if (changed) return drawTimers();
+  for (const t of timers) {
+    const el = bar.querySelector(`[data-id="${t.id}"] .t-time`);
+    if (el && !t.done) el.textContent = fmtClock(t.paused ?? (t.end - Date.now()) / 1000);
+  }
+  // une sonnerie toutes les 4 s tant qu'un minuteur terminé n'est pas arrêté
+  if (timers.some((t) => t.done) && Math.floor(Date.now() / 1000) % 4 === 0) ring();
+}
+
 async function cookMode(r) {
-  const steps = (r.steps || []).filter((s) => !s.startsWith('## '));
-  let i = 0;
+  const steps = [];
+  let section = '';
+  for (const s of r.steps || []) s.startsWith('## ') ? (section = s.slice(3)) : steps.push({ text: s, section });
+  if (!steps.length) return;
+  let i = Math.min(+sessionStorage.getItem(`cook.${r.id}`) || 0, steps.length - 1);
   let lock = null;
-  try { lock = await navigator.wakeLock?.request('screen'); } catch {}
+  const keepAwake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
+  await keepAwake();
+  const onVis = () => { if (document.visibilityState === 'visible') keepAwake(); };
+  document.addEventListener('visibilitychange', onVis);
   const el = document.createElement('div');
   el.className = 'cook';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Mode cuisine');
   document.body.appendChild(el);
+  document.body.style.overflow = 'hidden';
+  const ingredients = (r.ingredients || []).map((l) => l.startsWith('## ') ? `<li class="section">${esc(l.slice(3))}</li>` : `<li>${esc(l)}</li>`).join('');
+  el.innerHTML = `
+    <div class="cook-top">
+      <h2>${esc(r.title)}</h2>
+      <div style="display:flex;gap:6px">
+        ${ingredients ? `<button class="btn small" id="cook-ing">Ingrédients</button>` : ''}
+        <button class="icon-btn" id="cook-x" aria-label="Fermer le mode cuisine">${ICON.x}</button>
+      </div>
+    </div>
+    <div class="progress"><i></i></div>
+    <div class="cook-main">
+      <div class="cook-step" id="cook-step"></div>
+      <aside class="cook-ing" id="cook-ing-panel" hidden><h3>Ingrédients</h3><ul>${ingredients}</ul></aside>
+    </div>
+    <div class="cook-timers" id="cook-timers" hidden></div>
+    <div class="cook-nav">
+      <button class="btn" id="cook-prev">← Précédente</button>
+      <button class="btn primary" id="cook-next"></button>
+    </div>`;
   const draw = () => {
-    el.innerHTML = `
-      <div class="cook-top"><h2>${esc(r.title)}</h2><button class="icon-btn" id="cook-x" aria-label="Fermer">${ICON.x}</button></div>
-      <div class="progress"><i style="width:${((i + 1) / steps.length) * 100}%"></i></div>
-      <div class="cook-step"><div class="num">Étape ${i + 1} sur ${steps.length}</div><p>${esc(steps[i])}</p></div>
-      <div class="cook-nav">
-        <button class="btn" id="cook-prev" ${i === 0 ? 'disabled' : ''}>← Précédente</button>
-        <button class="btn primary" id="cook-next">${i === steps.length - 1 ? 'Terminé ✓' : 'Suivante →'}</button>
-      </div>`;
-    $('#cook-x', el).onclick = close;
-    $('#cook-prev', el).onclick = () => { if (i > 0) { i--; draw(); } };
-    $('#cook-next', el).onclick = () => { if (i < steps.length - 1) { i++; draw(); } else close(); };
+    sessionStorage.setItem(`cook.${r.id}`, i);
+    const st = steps[i];
+    const durs = findDurations(st.text);
+    $('.progress > i', el).style.width = `${((i + 1) / steps.length) * 100}%`;
+    $('#cook-step', el).innerHTML = `
+      <div class="num">Étape ${i + 1} sur ${steps.length}${st.section ? ` · ${esc(st.section)}` : ''}</div>
+      <p>${esc(st.text)}</p>
+      ${durs.length ? `<div class="timer-starts">${durs.map((d, k) => `<button class="btn timer-start" data-k="${k}">⏱ Lancer ${fmtClock(d.sec)}</button>`).join('')}</div>` : ''}
+      <button class="btn small ghost" id="cook-custom" style="margin-top:14px;align-self:flex-start">+ Minuteur personnalisé</button>`;
+    $$('.timer-start', el).forEach((b) => b.onclick = () => {
+      const d = durs[+b.dataset.k];
+      startTimer(`Étape ${i + 1} · ${st.text.slice(0, 40)}${st.text.length > 40 ? '…' : ''}`, d.sec);
+    });
+    $('#cook-custom', el).onclick = () => {
+      const v = prompt('Durée du minuteur (en minutes) :', '5');
+      const n = parseFloat(String(v || '').replace(',', '.'));
+      if (n > 0) startTimer(`Minuteur ${fmtClock(n * 60)}`, Math.round(n * 60));
+    };
+    $('#cook-prev', el).disabled = i === 0;
+    $('#cook-next', el).textContent = i === steps.length - 1 ? 'Terminé ✓' : 'Suivante →';
   };
+  $('#cook-x', el).onclick = close;
+  $('#cook-ing', el)?.addEventListener('click', () => { const pnl = $('#cook-ing-panel', el); pnl.hidden = !pnl.hidden; });
+  $('#cook-prev', el).onclick = () => { if (i > 0) { i--; draw(); } };
+  $('#cook-next', el).onclick = () => {
+    if (i < steps.length - 1) { i++; draw(); }
+    else { sessionStorage.removeItem(`cook.${r.id}`); close(); toast('Bon appétit ! 🍽️'); }
+  };
+  $('#cook-timers', el).addEventListener('click', (e) => {
+    const b = e.target.closest('.t-btn'); if (!b) return;
+    const t = timers.find((x) => x.id === b.closest('.timer').dataset.id); if (!t) return;
+    if (b.dataset.act === 'stop') timers.splice(timers.indexOf(t), 1);
+    if (b.dataset.act === 'plus') { if (t.paused != null) t.paused += 60; else t.end += 60000; }
+    if (b.dataset.act === 'pause') {
+      if (t.paused != null) { t.end = Date.now() + t.paused * 1000; t.paused = null; }
+      else t.paused = (t.end - Date.now()) / 1000;
+    }
+    drawTimers();
+  });
+  // balayage gauche / droite
+  let x0 = null;
+  el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 70) (dx < 0 ? $('#cook-next', el) : $('#cook-prev', el)).click();
+  });
   const key = (e) => {
     if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); $('#cook-next', el).click(); }
     if (e.key === 'ArrowLeft') $('#cook-prev', el).click();
     if (e.key === 'Escape') close();
   };
+  const tick = setInterval(tickTimers, 250);
   function close() {
+    if (timers.some((t) => !t.done) && !confirm('Des minuteurs tournent encore. Quitter le mode cuisine les arrête. Quitter ?')) return;
+    timers.length = 0;
+    clearInterval(tick);
     lock?.release?.().catch(() => {});
     document.removeEventListener('keydown', key);
+    document.removeEventListener('visibilitychange', onVis);
+    document.body.style.overflow = '';
     el.remove();
     window.__cookCleanup = null;
   }
   window.__cookCleanup = close;
   document.addEventListener('keydown', key);
   draw();
+  drawTimers();
 }
 
 // ---------- Formulaire ----------
@@ -437,6 +613,8 @@ function renderForm(r, isNew) {
     delete out.remoteImage; delete out.imageData;
     if (!out.title) return;
     if (isNew) out.id = store.newId(out.title);
+    const me = ensureName();
+    if (me) { if (isNew) out.addedBy = me; else out.updatedBy = me; }
     const btn = $('#f-save');
     btn.disabled = true;
     if (!out.image) {
@@ -619,6 +797,7 @@ async function prepareImported(r, existingIds) {
 }
 async function openDraft(r) {
   draft = await prepareImported(r, new Set(store.state.recipes.map((x) => x.id)));
+  draft.addedBy = draft.addedBy || '';
   draft.id = '';
   dialog.close();
   if (location.hash === '#/new') route(); else go('new');
@@ -627,7 +806,8 @@ async function importMany(list) {
   toast(`Import de ${list.length} recettes…`, 10000);
   const ids = new Set(store.state.recipes.map((x) => x.id));
   const out = [];
-  for (const r of list) out.push(await prepareImported(r, ids));
+  const me = ensureName();
+  for (const r of list) { const x = await prepareImported(r, ids); if (me && !x.addedBy) x.addedBy = me; out.push(x); }
   await store.saveMany(out);
   toast(`${out.length} recettes importées`);
   go('');
@@ -673,6 +853,10 @@ function openSettings() {
   dialog.innerHTML = `
     <div class="sheet-inner">
       <h2>Réglages</h2>
+      <form id="s-me-f" class="field" style="margin-top:12px">
+        <label for="s-me">Ton prénom <span class="hint">(affiché sur les recettes que tu ajoutes depuis cet appareil)</span></label>
+        <div style="display:flex;gap:8px"><input type="text" id="s-me" value="${esc(myName())}" placeholder="Ex. Vincent" style="flex:1"><button class="btn" type="submit">OK</button></div>
+      </form>
       ${c.token ? `
         <p class="lead" style="margin-bottom:8px">✓ Synchronisation activée sur cet appareil.</p>
         <p style="margin:0 0 4px">Dernière synchronisation : <b>${fmtSync(last)}</b></p>
@@ -719,6 +903,12 @@ function openSettings() {
     </div>`;
   dialog.showModal();
   $('#s-close', dialog).onclick = () => dialog.close();
+  $('#s-me-f', dialog).addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = $('#s-me', dialog).value.trim();
+    n ? localStorage.setItem('recettes.me', n) : localStorage.removeItem('recettes.me');
+    toast(n ? `Enchanté ${n} !` : 'Prénom retiré');
+  });
   $('#s-forget', dialog)?.addEventListener('click', () => {
     if (!confirm('Oublier le jeton sur cet appareil ? Les ajouts ne seront plus synchronisés.')) return;
     store.setConfig({ ...c, token: '' }); toast('Jeton oublié sur cet appareil'); openSettings();

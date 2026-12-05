@@ -287,3 +287,31 @@ dialog.sheet::backdrop { background: rgb(20 15 10 / .45); }
   .topbar, .fab, .detail-actions, .photo-btn { display: none !important; }
   .panel { box-shadow: none; }
 }
+
+/* ---------- Mode cuisine : minuteurs et ingrédients ---------- */
+.cook-main { flex: 1; display: flex; gap: clamp(16px, 3vw, 40px); min-height: 0; overflow: auto; }
+.cook-step { justify-content: center; }
+.timer-starts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.timer-start { font-size: 18px; padding: 14px 20px; background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.cook-ing { width: min(320px, 40%); flex: none; background: var(--surface); border-radius: var(--radius); padding: 16px 18px; overflow: auto; align-self: flex-start; max-height: 100%; box-shadow: var(--shadow); }
+.cook-ing h3 { font: 650 19px var(--serif); margin: 0 0 8px; }
+.cook-ing ul { list-style: none; margin: 0; padding: 0; }
+.cook-ing li { padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 16px; }
+.cook-ing li.section { color: var(--olive); font-weight: 600; text-transform: uppercase; font-size: 13px; letter-spacing: .05em; border: 0; padding-top: 10px; }
+@media (max-width: 640px) {
+  .cook-main { flex-direction: column; }
+  .cook-ing { width: 100%; order: -1; max-height: 40vh; }
+}
+.cook-timers { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.timer { display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--bg); border-radius: 16px; padding: 8px 8px 8px 14px; flex: 1 1 260px; }
+.timer .t-label { font-size: 13px; opacity: .75; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer .t-time { font: 650 24px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.timer .t-btn { border: 0; background: rgb(255 255 255 / .14); color: inherit; border-radius: 10px; min-width: 40px; height: 40px; cursor: pointer; font-weight: 600; }
+.timer.ring { background: var(--accent); color: var(--accent-ink); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .timer.ring { animation: none; } }
+.author { font-size: 14px; color: var(--ink-2); margin: 0 0 10px; }
+.card-author { font-size: 12px; color: var(--ink-2); }
+.timer { min-width: 0; max-width: 100%; }
+.timer .t-label { min-width: 0; }
+@media (max-width: 420px) { .timer .t-btn { min-width: 36px; height: 36px; } .timer .t-time { font-size: 21px; } }
