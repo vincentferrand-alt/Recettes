@@ -3,6 +3,8 @@ name: Publier l'appli
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - data/courses.json
   workflow_dispatch:
 
 permissions:

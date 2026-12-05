@@ -1,6 +1,7 @@
 import * as store from './store.js';
 import { KNOWN_TAGS, blankRecipe, fromUrl, fromText, fromFile, scaleLine, normalizeTag } from './importers.js';
 import { resizeToJpeg, searchFreePhotos } from './photos.js';
+import * as shop from './shopping.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -96,6 +97,7 @@ function route() {
   $('#fab-add').hidden = !!view && view !== '';
   if (!view) return renderHome();
   if (view === 'r') return renderDetail(decodeURIComponent(id || ''));
+  if (view === 'courses') return renderShopping();
   if (view === 'new') return renderForm(draft || blankRecipe(), true);
   if (view === 'edit') {
     const r = store.getRecipe(decodeURIComponent(id || ''));
@@ -251,6 +253,7 @@ function renderDetail(id) {
           </div>
           <div class="detail-actions">
             ${r.steps?.length ? `<button class="btn primary" id="btn-cook">${ICON.play} Mode cuisine</button>` : ''}
+            ${(r.ingredients || []).length ? `<button class="btn" id="btn-shop">🛒 Ajouter aux courses</button>` : ''}
             <a class="btn" href="#/edit/${encodeURIComponent(r.id)}">${ICON.edit} Modifier</a>
             <button class="btn" id="btn-fav" aria-pressed="${!!r.favorite}">${ICON.heart} ${r.favorite ? 'Favori' : 'Ajouter aux favoris'}</button>
             ${navigator.share ? `<button class="btn ghost" id="btn-share" aria-label="Partager">${ICON.share}</button>` : ''}
@@ -302,6 +305,10 @@ function renderDetail(id) {
     navigator.share({ title: r.title, text, url: location.href }).catch(() => {});
   });
   $('#btn-cook')?.addEventListener('click', () => cookMode(r));
+  $('#btn-shop')?.addEventListener('click', () => {
+    const f = base ? servings / base : 1;
+    openAddToShop(r, (r.ingredients || []).filter((l) => !l.startsWith('## ')).map((l) => scaleLine(l, f)), servings);
+  });
   $('#btn-del').addEventListener('click', async () => {
     if (!confirm(`Supprimer « ${r.title} » ?`)) return;
     await store.deleteRecipe(r.id);
@@ -813,6 +820,101 @@ async function importMany(list) {
   go('');
 }
 
+// ---------- Courses ----------
+function openAddToShop(r, lines, servings) {
+  dialog.innerHTML = `
+    <div class="sheet-inner">
+      <h2>Ajouter aux courses</h2>
+      <p class="lead">${esc(r.title)}${servings ? ` · ${servings} pers.` : ''}<br>Décoche ce que tu as déjà.</p>
+      <ul class="shop-pick">
+        ${lines.map((l, i) => {
+          const staple = shop.aisleOf(l) === 'Épices & condiments';
+          return `<li><label><input type="checkbox" data-i="${i}" ${staple ? '' : 'checked'}><span>${esc(l)}</span></label></li>`;
+        }).join('')}
+      </ul>
+      <div class="sheet-actions">
+        <button class="btn" id="sp-cancel">Annuler</button>
+        <button class="btn primary" id="sp-ok">Ajouter</button>
+      </div>
+    </div>`;
+  dialog.showModal();
+  $('#sp-cancel', dialog).onclick = () => dialog.close();
+  $('#sp-ok', dialog).onclick = () => {
+    const picked = $$('input:checked', dialog).map((c) => lines[+c.dataset.i]);
+    const n = shop.addItems(picked, { recipe: r.title, recipeId: r.id, by: myName() || undefined });
+    dialog.close();
+    toast(n ? `${n} article${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses` : 'Rien à ajouter');
+  };
+}
+
+function renderShopping() {
+  document.title = 'Courses · Recettes';
+  const all = shop.items();
+  const todo = all.filter((i) => !i.done);
+  const done = all.filter((i) => i.done);
+  const itemHtml = (i) => `
+    <li class="${i.done ? 'done' : ''}">
+      <label><input type="checkbox" data-id="${i.id}" ${i.done ? 'checked' : ''}>
+        <span>${esc(i.text)}${i.recipe ? `<small>${esc(i.recipe)}${i.by ? ` · ${esc(i.by)}` : ''}</small>` : i.by ? `<small>${esc(i.by)}</small>` : ''}</span>
+      </label>
+    </li>`;
+  app.innerHTML = `
+    <section class="shop">
+      <a class="back" href="#/">${ICON.back} Recettes</a>
+      <div class="shop-head">
+        <h1>Courses</h1>
+        <p>${todo.length ? `${todo.length} article${todo.length > 1 ? 's' : ''} à acheter` : all.length ? 'Tout est acheté 🎉' : 'La liste est vide'}${store.getConfig().token ? ' · partagée' : ' · sur cet appareil'}</p>
+      </div>
+      <form id="shop-add" class="search" style="margin:14px 0">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        <input type="text" id="shop-in" placeholder="Ajouter un article (ex. 6 œufs)" autocomplete="off" enterkeyhint="done">
+      </form>
+      ${todo.length ? shop.groupByAisle(todo).map(([label, its]) => `
+        <div class="aisle">
+          <h2><span aria-hidden="true">${shop.aisleEmoji(label)}</span> ${esc(label)} <span class="n">${its.length}</span></h2>
+          <ul class="shop-list">${its.map(itemHtml).join('')}</ul>
+        </div>`).join('') : ''}
+      ${done.length ? `
+        <div class="aisle done-group">
+          <h2>✓ Dans le panier <span class="n">${done.length}</span></h2>
+          <ul class="shop-list">${done.map(itemHtml).join('')}</ul>
+        </div>` : ''}
+      ${!all.length ? `<div class="empty"><h2>Rien pour l’instant</h2><p>Sur une recette, touche « 🛒 Ajouter aux courses », ou ajoute un article ci-dessus.</p></div>` : ''}
+      ${all.length ? `<div class="detail-actions" style="margin-top:22px">
+        ${navigator.share ? '<button class="btn" id="shop-share">Partager la liste</button>' : '<button class="btn" id="shop-copy">Copier la liste</button>'}
+        ${done.length ? '<button class="btn" id="shop-clean">Retirer les articles cochés</button>' : ''}
+        <button class="btn danger" id="shop-clear">Tout effacer</button>
+      </div>` : ''}
+    </section>`;
+  $('#shop-add').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('#shop-in').value.trim();
+    if (!v) return;
+    shop.addItems(v.split(/\s*[,;]\s*|\n/).filter(Boolean), { by: myName() || undefined });
+    renderShopping();
+    $('#shop-in').focus();
+  });
+  $$('.shop-list input').forEach((c) => c.addEventListener('change', () => {
+    shop.toggle(c.dataset.id, c.checked);
+    setTimeout(renderShopping, 250);
+  }));
+  $('#shop-share')?.addEventListener('click', () => navigator.share({ title: 'Liste de courses', text: shop.shareText() }).catch(() => {}));
+  $('#shop-copy')?.addEventListener('click', async () => { await navigator.clipboard.writeText(shop.shareText()); toast('Liste copiée'); });
+  $('#shop-clean')?.addEventListener('click', () => { shop.removeIds(done.map((i) => i.id)); renderShopping(); });
+  $('#shop-clear')?.addEventListener('click', () => { if (confirm('Effacer toute la liste de courses ?')) { shop.clearAll(); renderShopping(); } });
+}
+function updateCartBadge() {
+  const n = shop.remaining();
+  const b = $('#cart-badge');
+  b.hidden = !n;
+  b.textContent = n > 99 ? '99+' : n;
+}
+shop.onShopChange((fromRemote) => {
+  updateCartBadge();
+  if (fromRemote && location.hash.startsWith('#/courses') && !document.activeElement?.matches('#shop-in')) renderShopping();
+});
+updateCartBadge();
+
 // ---------- Réglages ----------
 function fmtSync(d) {
   if (!d) return 'jamais';
@@ -947,6 +1049,7 @@ function openSettings() {
     try {
       await store.testToken();
       toast('Connexion réussie ✓');
+      shop.refreshShop();
       await store.refresh();
       await store.sync();
       dialog.close();
@@ -957,6 +1060,7 @@ function openSettings() {
 async function connectAfterSetup() {
   try {
     await store.testToken();
+    shop.refreshShop();
     await store.refresh();
     await store.sync();
     if (dialog.open) dialog.close();
@@ -999,8 +1103,8 @@ store.subscribe(() => {
   });
 });
 
-window.addEventListener('online', () => store.refresh());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') store.refresh(); });
+window.addEventListener('online', () => { store.refresh(); shop.refreshShop(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { store.refresh(); shop.refreshShop(); } });
 
 // Partage vers l'appli (Android) : ?url=… ou ?text=…
 const params = new URLSearchParams(location.search);
@@ -1015,6 +1119,7 @@ if (setupMatch) {
 
 route();
 store.init().then(async () => {
+  shop.refreshShop();
   if (sharedUrl) {
     history.replaceState(null, '', location.pathname + '#/');
     toast('Import de la recette partagée…', 6000);

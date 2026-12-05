@@ -32,6 +32,10 @@ Bouton **Ajouter** :
 - **Coller du texte** : l'appli repère titre, « Ingrédients » et « Préparation ».
 - **Importer un fichier** : Paprika (`.paprikarecipes`), Mealie / Tandoor (`.json`), page web enregistrée (`.html`), sauvegarde de cette appli.
 
+## Liste de courses
+
+Sur une recette : « 🛒 Ajouter aux courses » (quantités ajustées au nombre de portions). La liste est rangée par rayon, partagée entre tous les appareils connectés (`data/courses.json`), et se coche au magasin.
+
 ## Photos
 
 - « Changer la photo » sur une recette : appareil photo, galerie, ou recherche de photos libres de droits (Openverse, Wikimedia Commons).

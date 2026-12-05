@@ -314,3 +314,5 @@ export async function sync() {
 export function exportJSON() {
   return JSON.stringify(sortRecipes(state.recipes), null, 2);
 }
+
+export { ghGetFile, ghPutFile, b64FromUtf8 };

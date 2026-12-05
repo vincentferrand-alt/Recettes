@@ -33,7 +33,8 @@
     "notes": "Valeurs nutritionnelles : 10 amandes (10 g) = 61 kcal, 1,8 g de glucides.",
     "favorite": true,
     "createdAt": "2024-09-14T11:12:36.000Z",
-    "updatedAt": "2026-12-05T18:41:29.763Z"
+    "updatedAt": "2026-12-05T18:41:29.763Z",
+    "addedBy": "Vincent"
   },
   {
     "id": "aubergines-grillees",
@@ -67,7 +68,8 @@
     "notes": "",
     "favorite": false,
     "createdAt": "2024-09-25T12:27:20.000Z",
-    "updatedAt": "2024-09-25T12:27:20.000Z"
+    "updatedAt": "2024-09-25T12:27:20.000Z",
+    "addedBy": "Vincent"
   },
   {
     "id": "brochettes-poulet",
@@ -100,7 +102,8 @@
     "notes": "Valeurs nutritionnelles : 100 g = 111 kcal, 4 g de glucides · 150 g = 167 kcal, 6 g de glucides.",
     "favorite": false,
     "createdAt": "2024-09-14T10:19:32.000Z",
-    "updatedAt": "2024-09-14T10:19:32.000Z"
+    "updatedAt": "2024-09-14T10:19:32.000Z",
+    "addedBy": "Vincent"
   },
   {
     "id": "chipolatas",
@@ -136,7 +139,8 @@
     "updatedAt": "2024-09-27T17:26:20.000Z",
     "photoSkip": [
       "https://www.flickr.com/photos/53662163@N06/14415912362"
-    ]
+    ],
+    "addedBy": "Vincent"
   },
   {
     "id": "poivrons-grilles",
@@ -176,7 +180,8 @@
     "updatedAt": "2024-08-26T09:43:06.000Z",
     "photoSkip": [
       "https://www.flickr.com/photos/25128194@N02/4909678690"
-    ]
+    ],
+    "addedBy": "Vincent"
   },
   {
     "id": "poulet-curry-riz-legumes",
@@ -222,7 +227,8 @@
     "notes": "Réchauffage conseillé : micro-ondes. Ajouter 1 c. à soupe d’eau sur le riz, réchauffer à puissance moyenne (600-800 W) 2 à 3 minutes en mélangeant à mi-parcours.\nAlternative : poêle à feu doux avec 1 c. à soupe d’eau ou de lait de coco, 5 à 7 minutes en remuant.\nLe lait de coco supporte bien le réchauffage, mais éviter les températures trop élevées.\n\nCalories : « 50 calories par portion » dans Notion, sûrement une faute de frappe, à vérifier.",
     "favorite": false,
     "createdAt": "2025-01-25T20:52:00.000Z",
-    "updatedAt": "2025-01-25T20:52:00.000Z"
+    "updatedAt": "2025-01-25T20:52:00.000Z",
+    "addedBy": "Vincent"
   },
   {
     "id": "pudding-chia",
@@ -265,7 +271,8 @@
     "updatedAt": "2024-08-19T10:03:30.000Z",
     "photoSkip": [
       "https://www.flickr.com/photos/75218757@N00/4613282683"
-    ]
+    ],
+    "addedBy": "Vincent"
   },
   {
     "id": "quinoa-pois-chiches-legumes-rotis",
@@ -313,6 +320,7 @@
     "notes": "450 calories par portion.\n\nRéchauffage conseillé : four. Préchauffer à 180 °C, couvrir la portion d’aluminium et réchauffer 10 à 15 minutes.\nAlternative : micro-ondes, avec 1 c. à soupe d’eau ou de jus de citron sur les légumes, 2 à 3 minutes à puissance moyenne (600-800 W).\nLe quinoa et les légumes rôtis restent plus croustillants au four.",
     "favorite": false,
     "createdAt": "2025-01-25T20:52:09.000Z",
-    "updatedAt": "2025-01-25T20:52:09.000Z"
+    "updatedAt": "2025-01-25T20:52:09.000Z",
+    "addedBy": "Vincent"
   }
 ]
