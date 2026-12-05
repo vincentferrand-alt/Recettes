@@ -121,9 +121,14 @@
       "Repas",
       "Airfryer"
     ],
-    "image": "",
+    "image": "images/chipolatas.jpg",
     "photoQuery": "sausages frying pan",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "jeffreyw",
+      "license": "BY 2.0",
+      "link": "https://www.flickr.com/photos/7927684@N03/6267610064",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : 100 g = 287 kcal · 60 g = 172 kcal (0 g de glucides).",
     "favorite": false,
@@ -156,9 +161,14 @@
       "Légumes",
       "Airfryer"
     ],
-    "image": "",
+    "image": "images/poivrons-grilles.jpg",
     "photoQuery": "roasted peppers",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "Gudlyf",
+      "license": "BY 2.0",
+      "link": "https://www.flickr.com/photos/80093862@N00/3547222422",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : 100 g = 20 kcal, 4 g de glucides.",
     "favorite": false,
@@ -240,9 +250,14 @@
       "Petit-déj",
       "Light"
     ],
-    "image": "",
+    "image": "images/pudding-chia.jpg",
     "photoQuery": "chia pudding berries",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "T.Tseng",
+      "license": "BY 2.0",
+      "link": "https://www.flickr.com/photos/68147320@N02/12488006774",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : chia 15 g = 66 kcal · lait d’amande 100 ml = 18 kcal · total 84 kcal, 1 g de glucides.",
     "favorite": false,
@@ -286,9 +301,14 @@
       "Végétarien",
       "Batch cooking"
     ],
-    "image": "",
+    "image": "images/quinoa-pois-chiches-legumes-rotis.jpg",
     "photoQuery": "quinoa salad",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "markhillary",
+      "license": "BY 2.0",
+      "link": "https://www.flickr.com/photos/56087830@N00/4565270776",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "450 calories par portion.\n\nRéchauffage conseillé : four. Préchauffer à 180 °C, couvrir la portion d’aluminium et réchauffer 10 à 15 minutes.\nAlternative : micro-ondes, avec 1 c. à soupe d’eau ou de jus de citron sur les légumes, 2 à 3 minutes à puissance moyenne (600-800 W).\nLe quinoa et les légumes rôtis restent plus croustillants au four.",
     "favorite": false,
