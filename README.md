@@ -19,7 +19,7 @@ Pour que l'appli puisse y écrire, chaque appareil a besoin d'un jeton GitHub (u
 1. Ouvrir https://github.com/settings/personal-access-tokens/new
 2. Nom « Recettes », expiration la plus longue proposée.
 3. *Repository access* → *Only select repositories* → **Recettes**.
-4. *Permissions* → *Repository* → **Contents : Read and write**.
+4. *Permissions* → *Add permissions* → chercher **contents**, le cocher, puis choisir **Read and write**.
 5. *Generate token*, copier, puis le coller dans l'appli : ⚙️ Réglages → « Jeton d'accès ».
 
 Sans jeton, l'appli fonctionne quand même, mais les ajouts restent sur l'appareil (bouton « Exporter » dans les réglages).

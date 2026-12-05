@@ -647,7 +647,7 @@ function openSettings() {
           <li>Ouvre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Nouveau jeton</a>.</li>
           <li>Nom : « Recettes ». Expiration : la plus longue proposée.</li>
           <li><b>Repository access</b> : « Only select repositories » → <b>${esc(c.repo)}</b>.</li>
-          <li><b>Permissions</b> → Repository → <b>Contents : Read and write</b>.</li>
+          <li><b>Permissions</b> → « Add permissions » → cherche <b>contents</b> et coche-le, puis passe-le en <b>Read and write</b>.</li>
           <li>« Generate token », copie-le et colle-le ci-dessous.</li>
         </ol>
       </details>
