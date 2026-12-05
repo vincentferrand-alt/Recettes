@@ -1,0 +1,239 @@
+[
+  {
+    "id": "amandes-grillees",
+    "title": "Amandes grillées",
+    "summary": "Un en-cas croquant prêt en 7 minutes au air fryer.",
+    "servings": null,
+    "prepTime": 1,
+    "cookTime": 7,
+    "ingredients": [
+      "Amandes ou noisettes",
+      "Huile d’olive en spray",
+      "Sel"
+    ],
+    "steps": [
+      "Mettre les amandes ou noisettes dans le air fryer.",
+      "Pulvériser un peu d’huile d’olive.",
+      "Saler.",
+      "Mode Air Fry, 185 °C pendant 7 minutes."
+    ],
+    "tags": ["Snack", "Airfryer"],
+    "image": "",
+    "photoQuery": "roasted almonds",
+    "imageCredit": null,
+    "source": "Notion",
+    "notes": "Valeurs nutritionnelles : 10 amandes (10 g) = 61 kcal, 1,8 g de glucides.",
+    "favorite": false,
+    "createdAt": "2024-09-14T11:12:36.000Z",
+    "updatedAt": "2024-09-14T11:12:36.000Z"
+  },
+  {
+    "id": "aubergines-grillees",
+    "title": "Aubergines grillées",
+    "summary": "Lamelles d’aubergines épicées, dorées au air fryer.",
+    "servings": null,
+    "prepTime": 5,
+    "cookTime": 20,
+    "ingredients": [
+      "Aubergines",
+      "Huile d’olive en spray",
+      "Ail en poudre",
+      "Paprika",
+      "Sel",
+      "Poivre"
+    ],
+    "steps": [
+      "Couper les aubergines en lamelles.",
+      "Ajouter l’huile et les épices.",
+      "Mode Air Fry, 200 °C pendant 15 à 20 minutes."
+    ],
+    "tags": ["Repas", "Light", "Légumes", "Airfryer"],
+    "image": "images/aubergines-grillees.jpg",
+    "imageCredit": null,
+    "source": "Notion",
+    "notes": "",
+    "favorite": false,
+    "createdAt": "2024-09-25T12:27:20.000Z",
+    "updatedAt": "2024-09-25T12:27:20.000Z"
+  },
+  {
+    "id": "brochettes-poulet",
+    "title": "Brochettes de poulet",
+    "summary": "Brochettes de poulet cuites en 10 minutes au air fryer.",
+    "servings": null,
+    "prepTime": 2,
+    "cookTime": 10,
+    "ingredients": [
+      "Brochettes de poulet"
+    ],
+    "steps": [
+      "Mode Air Fry, 190 °C pendant 10 minutes.",
+      "Retourner à mi-cuisson."
+    ],
+    "tags": ["Repas", "Light", "Airfryer"],
+    "image": "",
+    "photoQuery": "chicken skewers",
+    "imageCredit": null,
+    "source": "Notion",
+    "notes": "Valeurs nutritionnelles : 100 g = 111 kcal, 4 g de glucides · 150 g = 167 kcal, 6 g de glucides.",
+    "favorite": false,
+    "createdAt": "2024-09-14T10:19:32.000Z",
+    "updatedAt": "2024-09-14T10:19:32.000Z"
+  },
+  {
+    "id": "chipolatas",
+    "title": "Chipolatas",
+    "summary": "Cuites à cœur puis dorées, sans graisse ajoutée.",
+    "servings": null,
+    "prepTime": 1,
+    "cookTime": 16,
+    "ingredients": [
+      "Chipolatas"
+    ],
+    "steps": [
+      "Mode Air Fry, 160 °C pendant 12 minutes pour les cuire à cœur.",
+      "Les retourner à mi-cuisson.",
+      "Relancer 4 minutes à 200 °C pour les dorer."
+    ],
+    "tags": ["Repas", "Airfryer"],
+    "image": "",
+    "photoQuery": "grilled sausages",
+    "imageCredit": null,
+    "source": "Notion",
+    "notes": "Valeurs nutritionnelles : 100 g = 287 kcal · 60 g = 172 kcal (0 g de glucides).",
+    "favorite": false,
+    "createdAt": "2024-09-27T17:26:20.000Z",
+    "updatedAt": "2024-09-27T17:26:20.000Z"
+  },
+  {
+    "id": "poivrons-grilles",
+    "title": "Poivrons grillés",
+    "summary": "Poivrons rôtis au air fryer, à garder au frais.",
+    "servings": null,
+    "prepTime": 5,
+    "cookTime": 20,
+    "ingredients": [
+      "Poivrons"
+    ],
+    "steps": [
+      "Mode Air Fry, 200 °C pendant 20 minutes.",
+      "Les retourner à mi-cuisson.",
+      "Les laisser refroidir.",
+      "Enlever la peau et les pépins.",
+      "Se conserve au réfrigérateur."
+    ],
+    "tags": ["Repas", "Light", "Légumes", "Airfryer"],
+    "image": "",
+    "photoQuery": "roasted red peppers",
+    "imageCredit": null,
+    "source": "Notion",
+    "notes": "Valeurs nutritionnelles : 100 g = 20 kcal, 4 g de glucides.",
+    "favorite": false,
+    "createdAt": "2024-08-26T09:43:06.000Z",
+    "updatedAt": "2024-08-26T09:43:06.000Z"
+  },
+  {
+    "id": "poulet-curry-riz-legumes",
+    "title": "Poulet au curry, riz et légumes",
+    "summary": "Un plat complet au lait de coco, prévu pour 5 boîtes repas.",
+    "servings": 5,
+    "prepTime": 15,
+    "cookTime": 25,
+    "ingredients": [
+      "300 g de riz basmati (60 g par portion)",
+      "500 g de poulet, filet ou aiguillettes (100 g par portion)",
+      "3 carottes moyennes",
+      "1 grande courgette",
+      "1 poivron rouge moyen",
+      "250 ml de lait de coco",
+      "2,5 c. à café de curry en poudre",
+      "2,5 c. à soupe d’huile d’olive",
+      "Sel, poivre"
+    ],
+    "steps": [
+      "Cuire le riz selon les indications du paquet.",
+      "Découper le poulet en morceaux et les légumes en petits dés.",
+      "Faire chauffer l’huile dans une poêle, ajouter les légumes et faire revenir 5 minutes.",
+      "Ajouter le poulet et cuire jusqu’à ce qu’il soit doré.",
+      "Incorporer le curry, le lait de coco, le sel et le poivre. Laisser mijoter 10 minutes.",
+      "Répartir dans 5 boîtes avec le riz."
+    ],
+    "tags": ["Repas", "Light", "Légumes", "Batch cooking"],
+    "image": "",
+    "photoQuery": "chicken curry rice",
+    "imageCredit": null,
+    "source": "Notion",
+    "notes": "Réchauffage conseillé : micro-ondes. Ajouter 1 c. à soupe d’eau sur le riz, réchauffer à puissance moyenne (600-800 W) 2 à 3 minutes en mélangeant à mi-parcours.\nAlternative : poêle à feu doux avec 1 c. à soupe d’eau ou de lait de coco, 5 à 7 minutes en remuant.\nLe lait de coco supporte bien le réchauffage, mais éviter les températures trop élevées.\n\nCalories : « 50 calories par portion » dans Notion, sûrement une faute de frappe, à vérifier.",
+    "favorite": false,
+    "createdAt": "2025-01-25T20:52:00.000Z",
+    "updatedAt": "2025-01-25T20:52:00.000Z"
+  },
+  {
+    "id": "pudding-chia",
+    "title": "Pudding de chia",
+    "summary": "Préparé en 5 minutes, prêt après 2 heures au frais.",
+    "servings": 1,
+    "prepTime": 5,
+    "cookTime": null,
+    "ingredients": [
+      "15 g de graines de chia",
+      "100 ml de lait d’amande (ou d’avoine)",
+      "Arômes au choix",
+      "Framboises et/ou myrtilles"
+    ],
+    "steps": [
+      "Mettre les graines de chia dans un récipient.",
+      "Ajouter le lait.",
+      "Mélanger.",
+      "Attendre 10 minutes.",
+      "Mélanger à nouveau.",
+      "Mettre au frais 2 heures minimum.",
+      "Ajouter des framboises et/ou des myrtilles."
+    ],
+    "tags": ["Petit-déj", "Light"],
+    "image": "",
+    "photoQuery": "chia pudding",
+    "imageCredit": null,
+    "source": "Notion",
+    "notes": "Valeurs nutritionnelles : chia 15 g = 66 kcal · lait d’amande 100 ml = 18 kcal · total 84 kcal, 1 g de glucides.",
+    "favorite": false,
+    "createdAt": "2024-08-19T10:03:30.000Z",
+    "updatedAt": "2024-08-19T10:03:30.000Z"
+  },
+  {
+    "id": "quinoa-pois-chiches-legumes-rotis",
+    "title": "Quinoa, pois chiches et légumes rôtis",
+    "summary": "Bowl végétal et complet, prévu pour 4 boîtes repas.",
+    "servings": 4,
+    "prepTime": 15,
+    "cookTime": 25,
+    "ingredients": [
+      "240 g de quinoa (60 g par portion)",
+      "260 g de pois chiches en conserve, égouttés (65 g par portion)",
+      "1 grande patate douce",
+      "1 grande tête de brocoli",
+      "200 g de champignons de Paris",
+      "1,5 c. à café de paprika",
+      "1,5 c. à café de cumin",
+      "1,5 c. à café d’ail en poudre",
+      "2 c. à soupe d’huile d’olive",
+      "Sel, poivre"
+    ],
+    "steps": [
+      "Préchauffer le four à 200 °C.",
+      "Couper la patate douce en dés, séparer le brocoli en fleurettes et émincer les champignons.",
+      "Mélanger les légumes avec les épices, l’huile, le sel et le poivre. Rôtir au four 25 minutes.",
+      "Pendant ce temps, cuire le quinoa et rincer les pois chiches.",
+      "Mélanger le quinoa avec les pois chiches et les légumes rôtis. Répartir dans 4 boîtes."
+    ],
+    "tags": ["Repas", "Light", "Légumes", "Airfryer", "Végétarien", "Batch cooking"],
+    "image": "",
+    "photoQuery": "quinoa chickpea roasted vegetables bowl",
+    "imageCredit": null,
+    "source": "Notion",
+    "notes": "450 calories par portion.\n\nRéchauffage conseillé : four. Préchauffer à 180 °C, couvrir la portion d’aluminium et réchauffer 10 à 15 minutes.\nAlternative : micro-ondes, avec 1 c. à soupe d’eau ou de jus de citron sur les légumes, 2 à 3 minutes à puissance moyenne (600-800 W).\nLe quinoa et les légumes rôtis restent plus croustillants au four.",
+    "favorite": false,
+    "createdAt": "2025-01-25T20:52:09.000Z",
+    "updatedAt": "2025-01-25T20:52:09.000Z"
+  }
+]

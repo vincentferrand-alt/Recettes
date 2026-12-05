@@ -1,0 +1,742 @@
+import * as store from './store.js';
+import { KNOWN_TAGS, blankRecipe, fromUrl, fromText, fromFile, scaleLine, normalizeTag } from './importers.js';
+import { resizeToJpeg, searchFreePhotos } from './photos.js';
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const app = $('#app');
+const dialog = $('#dialog');
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+const ICON = {
+  back: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  camera: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  text: '<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>',
+  pen: '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+};
+
+const EMOJI = [['Petit-déj', '🥐'], ['Dessert', '🍰'], ['Snack', '🥜'], ['Apéro', '🫒'], ['Boisson', '🥤'], ['Airfryer', '🍟'], ['Légumes', '🥦'], ['Light', '🥗'], ['Entrée', '🥗']];
+const emojiFor = (r) => (EMOJI.find(([t]) => r.tags?.includes(t)) || [0, '🍽️'])[1];
+const tagClass = (t) => ({ Light: 'light', Légumes: 'legumes', Airfryer: 'airfryer' }[t] || '');
+
+function toast(msg, ms = 2600) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), ms);
+}
+function fmtTime(min) {
+  if (!min) return '';
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
+}
+
+// ---------- Images ----------
+const objectUrls = new Map();
+async function resolveImage(path) {
+  if (!path) return '';
+  if (/^(https?:|data:|blob:)/.test(path)) return path;
+  if (objectUrls.has(path)) return objectUrls.get(path);
+  const blob = await store.imageGet(path).catch(() => null);
+  if (blob) { const u = URL.createObjectURL(blob); objectUrls.set(path, u); return u; }
+  return path;
+}
+function imgHtml(r, cls = '') {
+  if (!r.image) return `<div class="placeholder ${cls}" aria-hidden="true">${emojiFor(r)}</div>`;
+  return `<img data-img="${esc(r.image)}" alt="" loading="lazy" decoding="async">`;
+}
+function hydrateImages(root = app) {
+  $$('img[data-img]', root).forEach(async (img) => {
+    const path = img.dataset.img;
+    img.onerror = () => {
+      if (!img.dataset.retried && !/^(https?:|data:|blob:)/.test(path)) {
+        img.dataset.retried = '1';
+        img.src = store.rawUrl(path); // la photo vient d'être envoyée, le site n'est pas encore à jour
+      } else {
+        img.replaceWith(Object.assign(document.createElement('div'), { className: 'placeholder', textContent: '🍽️' }));
+      }
+    };
+    img.src = await resolveImage(path);
+  });
+}
+
+// ---------- Etat de l'accueil ----------
+const ui = { q: '', tags: new Set(), fav: false, sort: localStorage.getItem('recettes.sort') || 'az', scroll: 0 };
+let draft = null;
+
+// ---------- Router ----------
+function route() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [view, id] = h.split('/');
+  window.__cookCleanup?.();
+  $('#fab-add').hidden = !!view && view !== '';
+  if (!view) return renderHome();
+  if (view === 'r') return renderDetail(decodeURIComponent(id || ''));
+  if (view === 'new') return renderForm(draft || blankRecipe(), true);
+  if (view === 'edit') {
+    const r = store.getRecipe(decodeURIComponent(id || ''));
+    return r ? renderForm(structuredClone(r), false) : go('');
+  }
+  go('');
+}
+function go(path) { location.hash = `#/${path}`; }
+window.addEventListener('hashchange', () => {
+  if (!location.hash.replace(/^#\/?/, '') && ui.scroll) requestAnimationFrame(() => window.scrollTo(0, ui.scroll));
+  route();
+});
+
+// ---------- Accueil ----------
+function filtered() {
+  const q = norm(ui.q);
+  let list = store.state.recipes.filter((r) => {
+    if (ui.fav && !r.favorite) return false;
+    for (const t of ui.tags) if (!r.tags?.includes(t)) return false;
+    if (!q) return true;
+    return norm(`${r.title} ${r.summary} ${(r.tags || []).join(' ')} ${(r.ingredients || []).join(' ')}`).includes(q);
+  });
+  const total = (r) => (r.prepTime || 0) + (r.cookTime || 0) || 9999;
+  if (ui.sort === 'az') list.sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base' }));
+  if (ui.sort === 'recent') list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  if (ui.sort === 'time') list.sort((a, b) => total(a) - total(b));
+  return list;
+}
+function renderHome() {
+  document.title = 'Recettes';
+  const all = store.state.recipes;
+  const counts = new Map();
+  all.forEach((r) => (r.tags || []).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
+  const tagOrder = [...counts.keys()].sort((a, b) => {
+    const ia = KNOWN_TAGS.indexOf(a), ib = KNOWN_TAGS.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b, 'fr');
+  });
+  const favCount = all.filter((r) => r.favorite).length;
+
+  app.innerHTML = `
+    <section class="hero">
+      <h1>Mes recettes</h1>
+      <p>${all.length ? `${all.length} recette${all.length > 1 ? 's' : ''} dans le carnet` : store.state.loaded ? 'Ton carnet est vide pour l’instant' : 'Chargement…'}</p>
+    </section>
+    <div class="search">
+      ${ICON.search}
+      <input type="search" id="q" placeholder="Chercher une recette, un ingrédient…" value="${esc(ui.q)}" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="chips" role="toolbar" aria-label="Filtrer par tag">
+      ${favCount ? `<button class="chip" data-fav aria-pressed="${ui.fav}">♥ Favoris<span class="n">${favCount}</span></button>` : ''}
+      ${tagOrder.map((t) => `<button class="chip" data-tag="${esc(t)}" aria-pressed="${ui.tags.has(t)}">${esc(t)}<span class="n">${counts.get(t)}</span></button>`).join('')}
+    </div>
+    <div class="result-meta">
+      <span id="count"></span>
+      <select id="sort" aria-label="Trier">
+        <option value="az">A → Z</option>
+        <option value="recent">Plus récentes</option>
+        <option value="time">Plus rapides</option>
+      </select>
+    </div>
+    <div class="grid" id="grid"></div>`;
+  $('#sort').value = ui.sort;
+  renderGrid();
+
+  $('#q').addEventListener('input', (e) => { ui.q = e.target.value; renderGrid(); });
+  $('#sort').addEventListener('change', (e) => { ui.sort = e.target.value; localStorage.setItem('recettes.sort', ui.sort); renderGrid(); });
+  $$('.chip[data-tag]').forEach((b) => b.addEventListener('click', () => {
+    const t = b.dataset.tag;
+    ui.tags.has(t) ? ui.tags.delete(t) : ui.tags.add(t);
+    b.setAttribute('aria-pressed', ui.tags.has(t));
+    renderGrid();
+  }));
+  $('.chip[data-fav]')?.addEventListener('click', (e) => {
+    ui.fav = !ui.fav; e.currentTarget.setAttribute('aria-pressed', ui.fav); renderGrid();
+  });
+}
+function renderGrid() {
+  const list = filtered();
+  const grid = $('#grid');
+  if (!grid) return;
+  $('#count').textContent = `${list.length} résultat${list.length > 1 ? 's' : ''}`;
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+      <h2>${store.state.recipes.length ? 'Aucune recette ne correspond' : 'Ajoute ta première recette'}</h2>
+      <p>${store.state.recipes.length ? 'Essaie un autre mot ou retire un filtre.' : 'Écris-la, colle un lien de site de recettes ou importe un fichier.'}</p>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = list.map((r) => `
+    <a class="card" href="#/r/${encodeURIComponent(r.id)}">
+      <div class="card-img">${imgHtml(r)}${r.favorite ? `<span class="fav-badge" aria-label="Favori">${ICON.heart}</span>` : ''}</div>
+      <div class="card-body">
+        <h3 class="card-title">${esc(r.title)}</h3>
+        <div class="card-meta">
+          ${(r.prepTime || r.cookTime) ? `<span>⏱ ${fmtTime((r.prepTime || 0) + (r.cookTime || 0))}</span>` : ''}
+          ${r.servings ? `<span>👤 ${r.servings}</span>` : ''}
+        </div>
+        <div class="tags">${(r.tags || []).slice(0, 4).map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('')}</div>
+      </div>
+    </a>`).join('');
+  $$('.card', grid).forEach((c) => c.addEventListener('click', () => { ui.scroll = window.scrollY; }));
+  hydrateImages(grid);
+}
+
+// ---------- Fiche recette ----------
+function listItems(lines, cls) {
+  return lines.map((l) => l.startsWith('## ')
+    ? `<li class="section">${esc(l.slice(3))}</li>`
+    : cls === 'ing' ? `<li><input type="checkbox" tabindex="-1" aria-hidden="true"><span>${esc(l)}</span></li>` : `<li>${esc(l)}</li>`).join('');
+}
+function renderDetail(id) {
+  const r = store.getRecipe(id);
+  if (!r) {
+    app.innerHTML = store.state.loaded ? `<div class="empty"><h2>Recette introuvable</h2><p><a href="#/">Retour aux recettes</a></p></div>` : '<p class="empty">Chargement…</p>';
+    return;
+  }
+  document.title = `${r.title} · Recettes`;
+  window.scrollTo(0, 0);
+  const base = r.servings || 0;
+  let servings = base;
+  const credit = r.imageCredit
+    ? `<span class="photo-credit">📷 ${r.imageCredit.link ? `<a href="${esc(r.imageCredit.link)}" target="_blank" rel="noopener">` : ''}${esc(r.imageCredit.author || r.imageCredit.source || '')}${r.imageCredit.license ? ` · ${esc(r.imageCredit.license)}` : ''}${r.imageCredit.link ? '</a>' : ''}</span>` : '';
+
+  app.innerHTML = `
+    <article class="detail">
+      <a class="back" href="#/">${ICON.back} Recettes</a>
+      <div class="detail-head">
+        <div class="detail-photo">
+          ${imgHtml(r)}
+          ${credit}
+          <button class="photo-btn" id="btn-photo">${ICON.camera} Changer la photo</button>
+        </div>
+        <div>
+          <h1>${esc(r.title)}</h1>
+          ${r.summary ? `<p class="summary">${esc(r.summary)}</p>` : ''}
+          <div class="tags">${(r.tags || []).map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('')}</div>
+          <div class="facts">
+            ${r.prepTime ? `<div class="fact">Préparation<b>${fmtTime(r.prepTime)}</b></div>` : ''}
+            ${r.cookTime ? `<div class="fact">Cuisson<b>${fmtTime(r.cookTime)}</b></div>` : ''}
+            ${base ? `<div class="fact">Portions<b>${base}</b></div>` : ''}
+          </div>
+          <div class="detail-actions">
+            ${r.steps?.length ? `<button class="btn primary" id="btn-cook">${ICON.play} Mode cuisine</button>` : ''}
+            <a class="btn" href="#/edit/${encodeURIComponent(r.id)}">${ICON.edit} Modifier</a>
+            <button class="btn" id="btn-fav" aria-pressed="${!!r.favorite}">${ICON.heart} ${r.favorite ? 'Favori' : 'Ajouter aux favoris'}</button>
+            ${navigator.share ? `<button class="btn ghost" id="btn-share" aria-label="Partager">${ICON.share}</button>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="detail-body">
+        <section class="panel sticky">
+          <h2>Ingrédients
+            ${base ? `<span class="servings"><button id="s-minus" aria-label="Moins de portions">−</button><output id="s-val">${base} pers.</output><button id="s-plus" aria-label="Plus de portions">+</button></span>` : ''}
+          </h2>
+          <ul class="ingredients" id="ing">${listItems(r.ingredients || [], 'ing')}</ul>
+        </section>
+        <section class="panel">
+          <h2>Étapes</h2>
+          <ol class="steps">${listItems(r.steps || [], 'step')}</ol>
+          ${r.notes ? `<div class="notes">${esc(r.notes)}</div>` : ''}
+          ${r.source ? `<div class="source">Source : ${/^https?:/.test(r.source) ? `<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a>` : esc(r.source)}</div>` : ''}
+          <div style="margin-top:22px"><button class="btn small danger" id="btn-del">${ICON.trash} Supprimer la recette</button></div>
+        </section>
+      </div>
+    </article>`;
+  hydrateImages();
+
+  const updateServings = () => {
+    $('#s-val').textContent = `${servings} pers.`;
+    const f = servings / base;
+    const items = (r.ingredients || []);
+    $$('#ing li').forEach((li, i) => {
+      if (!li.classList.contains('section')) $('span', li).textContent = scaleLine(items[i], f);
+    });
+  };
+  $('#s-minus')?.addEventListener('click', () => { if (servings > 1) { servings--; updateServings(); } });
+  $('#s-plus')?.addEventListener('click', () => { servings++; updateServings(); });
+  $$('#ing li:not(.section)').forEach((li) => li.addEventListener('click', () => {
+    li.classList.toggle('done'); $('input', li).checked = li.classList.contains('done');
+  }));
+  $('#btn-photo').addEventListener('click', () => openPhotoDialog(r, async (patch) => {
+    await store.saveRecipe({ ...r, ...patch });
+    renderDetail(r.id);
+    toast('Photo mise à jour');
+  }));
+  $('#btn-fav').addEventListener('click', async () => {
+    await store.saveRecipe({ ...r, favorite: !r.favorite });
+    renderDetail(r.id);
+  });
+  $('#btn-share')?.addEventListener('click', () => {
+    const text = `${r.title}\n\nIngrédients :\n${(r.ingredients || []).map((l) => `• ${l}`).join('\n')}\n\nÉtapes :\n${(r.steps || []).map((l, i) => `${i + 1}. ${l}`).join('\n')}`;
+    navigator.share({ title: r.title, text, url: location.href }).catch(() => {});
+  });
+  $('#btn-cook')?.addEventListener('click', () => cookMode(r));
+  $('#btn-del').addEventListener('click', async () => {
+    if (!confirm(`Supprimer « ${r.title} » ?`)) return;
+    await store.deleteRecipe(r.id);
+    toast('Recette supprimée');
+    go('');
+  });
+}
+
+// ---------- Mode cuisine ----------
+async function cookMode(r) {
+  const steps = (r.steps || []).filter((s) => !s.startsWith('## '));
+  let i = 0;
+  let lock = null;
+  try { lock = await navigator.wakeLock?.request('screen'); } catch {}
+  const el = document.createElement('div');
+  el.className = 'cook';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Mode cuisine');
+  document.body.appendChild(el);
+  const draw = () => {
+    el.innerHTML = `
+      <div class="cook-top"><h2>${esc(r.title)}</h2><button class="icon-btn" id="cook-x" aria-label="Fermer">${ICON.x}</button></div>
+      <div class="progress"><i style="width:${((i + 1) / steps.length) * 100}%"></i></div>
+      <div class="cook-step"><div class="num">Étape ${i + 1} sur ${steps.length}</div><p>${esc(steps[i])}</p></div>
+      <div class="cook-nav">
+        <button class="btn" id="cook-prev" ${i === 0 ? 'disabled' : ''}>← Précédente</button>
+        <button class="btn primary" id="cook-next">${i === steps.length - 1 ? 'Terminé ✓' : 'Suivante →'}</button>
+      </div>`;
+    $('#cook-x', el).onclick = close;
+    $('#cook-prev', el).onclick = () => { if (i > 0) { i--; draw(); } };
+    $('#cook-next', el).onclick = () => { if (i < steps.length - 1) { i++; draw(); } else close(); };
+  };
+  const key = (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); $('#cook-next', el).click(); }
+    if (e.key === 'ArrowLeft') $('#cook-prev', el).click();
+    if (e.key === 'Escape') close();
+  };
+  function close() {
+    lock?.release?.().catch(() => {});
+    document.removeEventListener('keydown', key);
+    el.remove();
+    window.__cookCleanup = null;
+  }
+  window.__cookCleanup = close;
+  document.addEventListener('keydown', key);
+  draw();
+}
+
+// ---------- Formulaire ----------
+function renderForm(r, isNew) {
+  document.title = `${isNew ? 'Nouvelle recette' : r.title} · Recettes`;
+  window.scrollTo(0, 0);
+  const tags = new Set(r.tags || []);
+  const allTags = [...new Set([...KNOWN_TAGS, ...store.state.recipes.flatMap((x) => x.tags || []), ...tags])];
+  let photo = { image: r.image, imageCredit: r.imageCredit };
+
+  app.innerHTML = `
+    <form class="form" id="form" autocomplete="off">
+      <a class="back" href="${isNew ? '#/' : `#/r/${encodeURIComponent(r.id)}`}">${ICON.back} Annuler</a>
+      <h1>${isNew ? 'Nouvelle recette' : 'Modifier la recette'}</h1>
+      <div class="field">
+        <label for="f-title">Titre</label>
+        <input type="text" id="f-title" required value="${esc(r.title)}" placeholder="Ex. Frites de patate douce au airfryer">
+      </div>
+      <div class="field">
+        <span class="label">Photo</span>
+        <div class="form-photo">
+          <div class="thumb" id="f-thumb"></div>
+          <button type="button" class="btn" id="f-photo">${ICON.camera} Choisir une photo</button>
+          <span class="hint">Sans photo, j'en cherche une libre de droits à l'enregistrement.</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-summary">Description <span class="hint">(facultatif)</span></label>
+        <input type="text" id="f-summary" value="${esc(r.summary)}" placeholder="Une phrase pour donner envie">
+      </div>
+      <div class="row">
+        <div class="field"><label for="f-serv">Portions</label><input type="number" id="f-serv" min="1" inputmode="numeric" value="${r.servings ?? ''}"></div>
+        <div class="field"><label for="f-prep">Préparation (min)</label><input type="number" id="f-prep" min="0" inputmode="numeric" value="${r.prepTime ?? ''}"></div>
+        <div class="field"><label for="f-cook">Cuisson (min)</label><input type="number" id="f-cook" min="0" inputmode="numeric" value="${r.cookTime ?? ''}"></div>
+      </div>
+      <div class="field">
+        <span class="label">Tags</span>
+        <div class="tag-picker" id="f-tags">
+          ${allTags.map((t) => `<button type="button" class="chip" data-tag="${esc(t)}" aria-pressed="${tags.has(t)}">${esc(t)}</button>`).join('')}
+          <input type="text" id="f-newtag" placeholder="+ autre tag" style="width:130px;border:1px dashed var(--line);border-radius:999px;padding:7px 12px;background:transparent" enterkeyhint="done">
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-ing">Ingrédients <span class="hint">— un par ligne. « ## Pâte » pour un sous-titre.</span></label>
+        <textarea id="f-ing" placeholder="200 g de farine&#10;2 œufs&#10;1 pincée de sel">${esc((r.ingredients || []).join('\n'))}</textarea>
+      </div>
+      <div class="field">
+        <label for="f-steps">Étapes <span class="hint">— une par ligne.</span></label>
+        <textarea id="f-steps" style="min-height:200px" placeholder="Préchauffer le four à 180 °C.&#10;Mélanger la farine et les œufs.">${esc((r.steps || []).join('\n'))}</textarea>
+      </div>
+      <div class="field">
+        <label for="f-notes">Notes <span class="hint">(astuces, variantes)</span></label>
+        <textarea id="f-notes" style="min-height:90px">${esc(r.notes)}</textarea>
+      </div>
+      <div class="field">
+        <label for="f-source">Source <span class="hint">(lien ou livre)</span></label>
+        <input type="text" id="f-source" value="${esc(r.source)}">
+      </div>
+      <div class="form-actions">
+        <a class="btn" href="${isNew ? '#/' : `#/r/${encodeURIComponent(r.id)}`}">Annuler</a>
+        <button class="btn primary" type="submit" id="f-save">Enregistrer</button>
+      </div>
+    </form>`;
+
+  const drawThumb = () => {
+    $('#f-thumb').innerHTML = imgHtml({ ...r, ...photo, tags: [...tags] });
+    hydrateImages($('#f-thumb'));
+  };
+  drawThumb();
+
+  $('#f-photo').addEventListener('click', () => openPhotoDialog({ ...r, title: $('#f-title').value || r.title }, (patch) => { photo = patch; drawThumb(); }));
+  $('#f-tags').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    const t = b.dataset.tag;
+    tags.has(t) ? tags.delete(t) : tags.add(t);
+    b.setAttribute('aria-pressed', tags.has(t));
+  });
+  $('#f-newtag').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ',') return;
+    e.preventDefault();
+    const t = normalizeTag(e.target.value);
+    if (!t) return;
+    tags.add(t);
+    if (!$(`.chip[data-tag="${CSS.escape(t)}"]`)) {
+      e.target.insertAdjacentHTML('beforebegin', `<button type="button" class="chip" data-tag="${esc(t)}" aria-pressed="true">${esc(t)}</button>`);
+    } else $(`.chip[data-tag="${CSS.escape(t)}"]`).setAttribute('aria-pressed', 'true');
+    e.target.value = '';
+  });
+
+  $('#form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pending = normalizeTag($('#f-newtag').value);
+    if (pending) tags.add(pending);
+    const lines = (v) => v.split('\n').map((s) => s.trim()).filter(Boolean);
+    const num = (v) => (v === '' ? null : Math.max(0, parseInt(v, 10)) || null);
+    const out = {
+      ...r,
+      title: $('#f-title').value.trim(),
+      summary: $('#f-summary').value.trim(),
+      servings: num($('#f-serv').value),
+      prepTime: num($('#f-prep').value),
+      cookTime: num($('#f-cook').value),
+      tags: [...tags],
+      ingredients: lines($('#f-ing').value),
+      steps: lines($('#f-steps').value).map((s) => s.replace(/^\d+[.)]\s+/, '')),
+      notes: $('#f-notes').value.trim(),
+      source: $('#f-source').value.trim(),
+      ...photo,
+    };
+    delete out.remoteImage; delete out.imageData;
+    if (!out.title) return;
+    if (isNew) out.id = store.newId(out.title);
+    const btn = $('#f-save');
+    btn.disabled = true;
+    if (!out.image) {
+      btn.textContent = 'Recherche d’une photo…';
+      Object.assign(out, await autoPhoto(out).catch(() => ({})));
+    }
+    await store.saveRecipe(out);
+    draft = null;
+    toast(isNew ? 'Recette ajoutée' : 'Recette enregistrée');
+    go(`r/${encodeURIComponent(out.id)}`);
+  });
+}
+
+// Photo par défaut : première photo libre de droits trouvée pour le titre.
+async function autoPhoto(r) {
+  const results = await searchFreePhotos(r.photoQuery || r.title);
+  for (const p of results.slice(0, 3)) {
+    const patch = await adoptRemotePhoto(r, p.url, p.credit).catch(() => null);
+    if (patch) return patch;
+  }
+  return {};
+}
+async function adoptRemotePhoto(r, url, credit) {
+  try {
+    const blob = await resizeToJpeg(url);
+    return { image: await store.storeImage(store.slugify(r.title), blob), imageCredit: credit || null };
+  } catch {
+    return { image: url, imageCredit: credit || null }; // le site refuse la copie : on affiche l'original
+  }
+}
+
+// ---------- Dialogue photo ----------
+function openPhotoDialog(r, onDone) {
+  dialog.innerHTML = `
+    <div class="sheet-inner">
+      <h2>Photo de la recette</h2>
+      <p class="lead">Prends ta propre photo ou choisis-en une libre de droits.</p>
+      <div class="option-list">
+        <label class="option" for="ph-file">
+          <span class="ic">${ICON.camera}</span>
+          <span><b>Ma photo</b><small>Appareil photo ou galerie</small></span>
+        </label>
+        <input type="file" id="ph-file" accept="image/*" hidden>
+      </div>
+      <form id="ph-search" style="display:flex;gap:8px">
+        <input type="search" id="ph-q" value="${esc(r.title)}" style="flex:1;border:1px solid var(--line);border-radius:999px;padding:10px 16px;background:var(--surface)" aria-label="Rechercher une photo libre de droits">
+        <button class="btn" type="submit">${ICON.search}</button>
+      </form>
+      <div class="photo-results" id="ph-results"></div>
+      <div class="sheet-actions">
+        ${r.image ? '<button class="btn danger" id="ph-remove">Retirer la photo</button>' : ''}
+        <button class="btn" id="ph-close">Fermer</button>
+      </div>
+    </div>`;
+  dialog.showModal();
+  const close = () => dialog.close();
+  $('#ph-close', dialog).onclick = close;
+  $('#ph-remove', dialog)?.addEventListener('click', () => { onDone({ image: '', imageCredit: null }); close(); });
+  $('#ph-file', dialog).addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    toast('Préparation de la photo…');
+    try {
+      const blob = await resizeToJpeg(f);
+      const path = await store.storeImage(store.slugify(r.title || 'recette'), blob);
+      close();
+      onDone({ image: path, imageCredit: null });
+    } catch (err) { toast(`Photo illisible : ${err.message}`); }
+  });
+  const search = async () => {
+    const box = $('#ph-results', dialog);
+    box.innerHTML = '<p class="hint">Recherche…</p>';
+    const res = await searchFreePhotos($('#ph-q', dialog).value);
+    if (!res.length) { box.innerHTML = '<p class="hint">Aucune photo trouvée. Essaie un mot plus simple (ex. « lasagnes »).</p>'; return; }
+    box.innerHTML = res.map((p, i) => `<button type="button" data-i="${i}" title="${esc(p.credit.author)} · ${esc(p.credit.license)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"></button>`).join('');
+    $$('button', box).forEach((b) => b.addEventListener('click', async () => {
+      const p = res[+b.dataset.i];
+      box.innerHTML = '<p class="hint">Enregistrement…</p>';
+      const patch = await adoptRemotePhoto(r, p.url, p.credit);
+      close();
+      onDone(patch);
+    }));
+  };
+  $('#ph-search', dialog).addEventListener('submit', (e) => { e.preventDefault(); search(); });
+  search();
+}
+
+// ---------- Dialogue d'ajout ----------
+function openAddDialog() {
+  dialog.innerHTML = `
+    <div class="sheet-inner">
+      <h2>Ajouter une recette</h2>
+      <p class="lead">Choisis le plus rapide pour toi.</p>
+      <div class="option-list">
+        <button class="option" data-a="write"><span class="ic">${ICON.pen}</span><span><b>L'écrire</b><small>Formulaire simple</small></span></button>
+        <button class="option" data-a="url"><span class="ic">${ICON.link}</span><span><b>Depuis un lien</b><small>Marmiton, 750g, Cuisine AZ, BBC Good Food… tout site au format standard schema.org</small></span></button>
+        <button class="option" data-a="text"><span class="ic">${ICON.text}</span><span><b>Coller du texte</b><small>Depuis un message, une note, un PDF…</small></span></button>
+        <label class="option" for="add-file"><span class="ic">${ICON.file}</span><span><b>Importer un fichier</b><small>Paprika (.paprikarecipes), Mealie / Tandoor (.json), page web (.html), sauvegarde de cette appli</small></span></label>
+        <input type="file" id="add-file" hidden accept=".json,.paprikarecipes,.paprikarecipe,.zip,.html,.htm,.txt,.md">
+      </div>
+      <div id="add-extra"></div>
+      <div class="sheet-actions"><button class="btn" id="add-close">Fermer</button></div>
+    </div>`;
+  dialog.showModal();
+  $('#add-close', dialog).onclick = () => dialog.close();
+  const extra = $('#add-extra', dialog);
+
+  $$('.option[data-a]', dialog).forEach((b) => b.addEventListener('click', () => {
+    const a = b.dataset.a;
+    if (a === 'write') { draft = null; dialog.close(); go('new'); return; }
+    if (a === 'url') {
+      extra.innerHTML = `<form id="add-url-f" class="field"><label for="add-url">Lien de la recette</label>
+        <input type="url" id="add-url" placeholder="https://…" required inputmode="url">
+        <button class="btn primary" type="submit" style="margin-top:8px">Importer</button></form>`;
+      $('#add-url', dialog).focus();
+      $('#add-url-f', dialog).addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('button[type=submit]', e.target);
+        btn.disabled = true; btn.textContent = 'Lecture de la page…';
+        try {
+          const [r] = await fromUrl($('#add-url', dialog).value.trim());
+          await openDraft(r);
+        } catch (err) {
+          btn.disabled = false; btn.textContent = 'Importer';
+          toast(`Import impossible : ${err.message}. Essaie « Coller du texte ».`, 5000);
+        }
+      });
+    }
+    if (a === 'text') {
+      extra.innerHTML = `<form id="add-text-f" class="field"><label for="add-text">Texte de la recette</label>
+        <textarea id="add-text" placeholder="Titre&#10;&#10;Ingrédients&#10;200 g de farine&#10;…&#10;&#10;Préparation&#10;Mélanger…"></textarea>
+        <button class="btn primary" type="submit" style="margin-top:8px">Continuer</button></form>`;
+      $('#add-text', dialog).focus();
+      $('#add-text-f', dialog).addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await openDraft(fromText($('#add-text', dialog).value));
+      });
+    }
+  }));
+
+  $('#add-file', dialog).addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const list = await fromFile(f);
+      if (list.length === 1) return openDraft(list[0]);
+      if (!confirm(`${list.length} recettes trouvées. Les importer toutes ?`)) return;
+      dialog.close();
+      await importMany(list);
+    } catch (err) { toast(`Import impossible : ${err.message}`, 5000); }
+  });
+}
+
+async function prepareImported(r, existingIds) {
+  if (!r.id || existingIds.has(r.id)) {
+    const base = store.slugify(r.title);
+    let id = base, i = 2;
+    while (existingIds.has(id)) id = `${base}-${i++}`;
+    r.id = id;
+  }
+  existingIds.add(r.id);
+  if (r.imageData) {
+    try {
+      const blob = await resizeToJpeg(await (await fetch(r.imageData)).blob());
+      r.image = await store.storeImage(r.id, blob);
+    } catch {}
+  } else if (r.remoteImage && !r.image) {
+    let host = '';
+    try { host = new URL(r.source || r.remoteImage).hostname.replace(/^www\./, ''); } catch {}
+    r.image = r.remoteImage;
+    r.imageCredit = { source: host, author: host, link: r.source || '' };
+  }
+  delete r.imageData; delete r.remoteImage;
+  return r;
+}
+async function openDraft(r) {
+  draft = await prepareImported(r, new Set(store.state.recipes.map((x) => x.id)));
+  draft.id = '';
+  dialog.close();
+  if (location.hash === '#/new') route(); else go('new');
+}
+async function importMany(list) {
+  toast(`Import de ${list.length} recettes…`, 10000);
+  const ids = new Set(store.state.recipes.map((x) => x.id));
+  const out = [];
+  for (const r of list) out.push(await prepareImported(r, ids));
+  await store.saveMany(out);
+  toast(`${out.length} recettes importées`);
+  go('');
+}
+
+// ---------- Réglages ----------
+function openSettings() {
+  const c = store.getConfig();
+  const pending = store.pendingCount();
+  dialog.innerHTML = `
+    <div class="sheet-inner">
+      <h2>Réglages</h2>
+      <p class="lead">Pour que tes ajouts apparaissent sur tous tes appareils, l'appli les enregistre dans ton dépôt GitHub. Il faut un jeton d'accès, une seule fois par appareil.</p>
+      <details ${c.token ? '' : 'open'} style="margin-bottom:14px">
+        <summary style="cursor:pointer;font-weight:600">Créer le jeton (2 min)</summary>
+        <ol style="padding-left:20px;color:var(--ink-2)">
+          <li>Ouvre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Nouveau jeton</a>.</li>
+          <li>Nom : « Recettes ». Expiration : la plus longue proposée.</li>
+          <li><b>Repository access</b> : « Only select repositories » → <b>${esc(c.repo)}</b>.</li>
+          <li><b>Permissions</b> → Repository → <b>Contents : Read and write</b>.</li>
+          <li>« Generate token », copie-le et colle-le ci-dessous.</li>
+        </ol>
+      </details>
+      <form id="set-f">
+        <div class="row">
+          <div class="field"><label for="s-owner">Compte GitHub</label><input type="text" id="s-owner" value="${esc(c.owner)}" autocapitalize="off"></div>
+          <div class="field"><label for="s-repo">Dépôt</label><input type="text" id="s-repo" value="${esc(c.repo)}" autocapitalize="off"></div>
+        </div>
+        <div class="field"><label for="s-token">Jeton d'accès</label><input type="password" id="s-token" value="${esc(c.token)}" placeholder="github_pat_…" autocapitalize="off" autocomplete="off"></div>
+        <div class="sheet-actions" style="justify-content:flex-start">
+          <button class="btn primary" type="submit">Enregistrer et tester</button>
+          ${c.token ? '<button class="btn" type="button" id="s-forget">Oublier le jeton</button>' : ''}
+        </div>
+      </form>
+      <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+      <p style="margin:0 0 10px">${pending ? `<b>${pending}</b> modification${pending > 1 ? 's' : ''} pas encore envoyée${pending > 1 ? 's' : ''}.` : 'Tout est à jour.'}${store.state.lastError ? `<br><span style="color:var(--accent)">${esc(store.state.lastError)}</span>` : ''}</p>
+      <div class="sheet-actions" style="justify-content:flex-start">
+        <button class="btn" id="s-sync">Synchroniser maintenant</button>
+        <button class="btn" id="s-export">Exporter mes recettes (.json)</button>
+        <button class="btn ghost" id="s-close">Fermer</button>
+      </div>
+    </div>`;
+  dialog.showModal();
+  $('#s-close', dialog).onclick = () => dialog.close();
+  $('#s-forget', dialog)?.addEventListener('click', () => { store.setConfig({ ...c, token: '' }); toast('Jeton oublié sur cet appareil'); openSettings(); });
+  $('#s-sync', dialog).onclick = async () => { await store.refresh(); await store.sync(); toast(store.state.lastError || 'Synchronisé'); openSettings(); };
+  $('#s-export', dialog).onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([store.exportJSON()], { type: 'application/json' }));
+    a.download = `recettes-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+  };
+  $('#set-f', dialog).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const next = { ...c, owner: $('#s-owner', dialog).value.trim(), repo: $('#s-repo', dialog).value.trim(), token: $('#s-token', dialog).value.trim() };
+    store.setConfig(next);
+    try {
+      await store.testToken();
+      toast('Connexion réussie ✓');
+      await store.refresh();
+      await store.sync();
+      dialog.close();
+    } catch (err) { toast(err.message, 6000); }
+  });
+}
+
+// ---------- Indicateur de synchro ----------
+function updateStatus() {
+  const el = $('#sync-status');
+  const n = store.pendingCount();
+  const hasToken = !!store.getConfig().token;
+  el.classList.remove('warn');
+  if (store.state.syncing) { el.hidden = false; el.textContent = 'Envoi…'; return; }
+  if (store.state.lastError && (n || !store.state.recipes.length)) { el.hidden = false; el.classList.add('warn'); el.textContent = store.state.lastError; return; }
+  if (n) { el.hidden = false; el.classList.toggle('warn', !hasToken); el.textContent = hasToken ? `${n} en attente` : `${n} sur cet appareil`; return; }
+  el.hidden = true;
+}
+$('#sync-status').addEventListener('click', openSettings);
+
+// ---------- Démarrage ----------
+$('#fab-add').addEventListener('click', openAddDialog);
+$('#btn-settings').addEventListener('click', openSettings);
+dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+
+let renderQueued = false;
+store.subscribe(() => {
+  updateStatus();
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    const h = location.hash.replace(/^#\/?/, '');
+    // ne pas effacer un formulaire en cours de saisie
+    if (!h) { if ($('#grid')) { renderGrid(); $('.hero p').textContent = `${store.state.recipes.length} recette${store.state.recipes.length > 1 ? 's' : ''} dans le carnet`; } else renderHome(); }
+    else if (h.startsWith('r/') && !document.querySelector('.cook') && !dialog.open) route();
+  });
+});
+
+window.addEventListener('online', () => store.refresh());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') store.refresh(); });
+
+// Partage vers l'appli (Android) : ?url=… ou ?text=…
+const params = new URLSearchParams(location.search);
+const sharedUrl = params.get('url') || (params.get('text') || '').match(/https?:\/\/\S+/)?.[0];
+
+route();
+store.init().then(async () => {
+  if (sharedUrl) {
+    history.replaceState(null, '', location.pathname + '#/');
+    toast('Import de la recette partagée…', 6000);
+    try { const [r] = await fromUrl(sharedUrl); await openDraft(r); } catch (e) { toast(`Import impossible : ${e.message}`, 5000); }
+  }
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
+}
