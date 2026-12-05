@@ -17,10 +17,18 @@
       "Saler.",
       "Mode Air Fry, 185 °C pendant 7 minutes."
     ],
-    "tags": ["Snack", "Airfryer"],
-    "image": "",
+    "tags": [
+      "Snack",
+      "Airfryer"
+    ],
+    "image": "images/amandes-grillees.jpg",
     "photoQuery": "roasted almonds",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "Scarto",
+      "license": "BY 2.0",
+      "link": "https://www.flickr.com/photos/86155653@N00/3912065944",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : 10 amandes (10 g) = 61 kcal, 1,8 g de glucides.",
     "favorite": false,
@@ -47,7 +55,12 @@
       "Ajouter l’huile et les épices.",
       "Mode Air Fry, 200 °C pendant 15 à 20 minutes."
     ],
-    "tags": ["Repas", "Light", "Légumes", "Airfryer"],
+    "tags": [
+      "Repas",
+      "Light",
+      "Légumes",
+      "Airfryer"
+    ],
     "image": "images/aubergines-grillees.jpg",
     "imageCredit": null,
     "source": "Notion",
@@ -70,10 +83,19 @@
       "Mode Air Fry, 190 °C pendant 10 minutes.",
       "Retourner à mi-cuisson."
     ],
-    "tags": ["Repas", "Light", "Airfryer"],
-    "image": "",
+    "tags": [
+      "Repas",
+      "Light",
+      "Airfryer"
+    ],
+    "image": "images/brochettes-poulet.jpg",
     "photoQuery": "chicken skewers",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "KFoodaddict",
+      "license": "BY 2.0",
+      "link": "https://www.flickr.com/photos/61056459@N05/6325410086",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : 100 g = 111 kcal, 4 g de glucides · 150 g = 167 kcal, 6 g de glucides.",
     "favorite": false,
@@ -95,10 +117,18 @@
       "Les retourner à mi-cuisson.",
       "Relancer 4 minutes à 200 °C pour les dorer."
     ],
-    "tags": ["Repas", "Airfryer"],
-    "image": "",
+    "tags": [
+      "Repas",
+      "Airfryer"
+    ],
+    "image": "images/chipolatas.jpg",
     "photoQuery": "grilled sausages",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "Georgie Pauwels",
+      "license": "BY 2.0",
+      "link": "https://www.flickr.com/photos/53662163@N06/14415912362",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : 100 g = 287 kcal · 60 g = 172 kcal (0 g de glucides).",
     "favorite": false,
@@ -122,10 +152,20 @@
       "Enlever la peau et les pépins.",
       "Se conserve au réfrigérateur."
     ],
-    "tags": ["Repas", "Light", "Légumes", "Airfryer"],
-    "image": "",
+    "tags": [
+      "Repas",
+      "Light",
+      "Légumes",
+      "Airfryer"
+    ],
+    "image": "images/poivrons-grilles.jpg",
     "photoQuery": "roasted red peppers",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "Vegan Feast Catering",
+      "license": "BY 2.0",
+      "link": "https://www.flickr.com/photos/25128194@N02/4909678690",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : 100 g = 20 kcal, 4 g de glucides.",
     "favorite": false,
@@ -158,10 +198,20 @@
       "Incorporer le curry, le lait de coco, le sel et le poivre. Laisser mijoter 10 minutes.",
       "Répartir dans 5 boîtes avec le riz."
     ],
-    "tags": ["Repas", "Light", "Légumes", "Batch cooking"],
-    "image": "",
+    "tags": [
+      "Repas",
+      "Light",
+      "Légumes",
+      "Batch cooking"
+    ],
+    "image": "images/poulet-curry-riz-legumes.jpg",
     "photoQuery": "chicken curry rice",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "Cole Kennedy",
+      "license": "PDM 1.0",
+      "link": "https://www.flickr.com/photos/123529748@N03/19034391230",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "Réchauffage conseillé : micro-ondes. Ajouter 1 c. à soupe d’eau sur le riz, réchauffer à puissance moyenne (600-800 W) 2 à 3 minutes en mélangeant à mi-parcours.\nAlternative : poêle à feu doux avec 1 c. à soupe d’eau ou de lait de coco, 5 à 7 minutes en remuant.\nLe lait de coco supporte bien le réchauffage, mais éviter les températures trop élevées.\n\nCalories : « 50 calories par portion » dans Notion, sûrement une faute de frappe, à vérifier.",
     "favorite": false,
@@ -190,10 +240,18 @@
       "Mettre au frais 2 heures minimum.",
       "Ajouter des framboises et/ou des myrtilles."
     ],
-    "tags": ["Petit-déj", "Light"],
-    "image": "",
+    "tags": [
+      "Petit-déj",
+      "Light"
+    ],
+    "image": "images/pudding-chia.jpg",
     "photoQuery": "chia pudding",
-    "imageCredit": null,
+    "imageCredit": {
+      "author": "ljguitar",
+      "license": "BY 2.0",
+      "link": "https://www.flickr.com/photos/75218757@N00/4613282683",
+      "source": "flickr"
+    },
     "source": "Notion",
     "notes": "Valeurs nutritionnelles : chia 15 g = 66 kcal · lait d’amande 100 ml = 18 kcal · total 84 kcal, 1 g de glucides.",
     "favorite": false,
@@ -226,7 +284,14 @@
       "Pendant ce temps, cuire le quinoa et rincer les pois chiches.",
       "Mélanger le quinoa avec les pois chiches et les légumes rôtis. Répartir dans 4 boîtes."
     ],
-    "tags": ["Repas", "Light", "Légumes", "Airfryer", "Végétarien", "Batch cooking"],
+    "tags": [
+      "Repas",
+      "Light",
+      "Légumes",
+      "Airfryer",
+      "Végétarien",
+      "Batch cooking"
+    ],
     "image": "",
     "photoQuery": "quinoa chickpea roasted vegetables bowl",
     "imageCredit": null,
