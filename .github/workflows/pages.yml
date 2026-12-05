@@ -30,9 +30,10 @@ jobs:
           node-version: 22
 
       - name: Table nutritionnelle Ciqual (une seule fois)
+        continue-on-error: true
         run: |
           if [ ! -f data/ciqual.json ]; then
-            pip install --quiet pandas xlrd
+            pip install --quiet pandas xlrd openpyxl
             python scripts/build-ciqual.py
           fi
 
