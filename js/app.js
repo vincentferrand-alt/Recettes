@@ -634,23 +634,29 @@ async function importMany(list) {
 }
 
 // ---------- Réglages ----------
+function fmtSync(d) {
+  if (!d) return 'jamais';
+  const now = new Date();
+  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const days = Math.floor((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5);
+  if (days === 0) return `aujourd’hui à ${time}`;
+  if (days === 1) return `hier à ${time}`;
+  return `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} à ${time}`;
+}
+
 function openSettings() {
   const c = store.getConfig();
   const pending = store.pendingCount();
-  dialog.innerHTML = `
-    <div class="sheet-inner">
-      <h2>Réglages</h2>
-      <p class="lead">Pour que tes ajouts apparaissent sur tous tes appareils, l'appli les enregistre dans ton dépôt GitHub. Il faut un jeton d'accès, une seule fois par appareil.</p>
-      <details ${c.token ? '' : 'open'} style="margin-bottom:14px">
-        <summary style="cursor:pointer;font-weight:600">Créer le jeton (2 min)</summary>
+  const last = store.lastSync();
+  const tokenSteps = `
         <ol style="padding-left:20px;color:var(--ink-2)">
           <li>Ouvre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Nouveau jeton</a>.</li>
           <li>Nom : « Recettes ». Expiration : la plus longue proposée.</li>
           <li><b>Repository access</b> : « Only select repositories » → <b>${esc(c.repo)}</b>.</li>
           <li><b>Permissions</b> → « Add permissions » → cherche <b>contents</b> et coche-le, puis passe-le en <b>Read and write</b>.</li>
           <li>« Generate token », copie-le et colle-le ci-dessous.</li>
-        </ol>
-      </details>
+        </ol>`;
+  const tokenForm = `
       <form id="set-f">
         <div class="row">
           <div class="field"><label for="s-owner">Compte GitHub</label><input type="text" id="s-owner" value="${esc(c.owner)}" autocapitalize="off"></div>
@@ -661,19 +667,83 @@ function openSettings() {
           <button class="btn primary" type="submit">Enregistrer et tester</button>
           ${c.token ? '<button class="btn" type="button" id="s-forget">Oublier le jeton</button>' : ''}
         </div>
-      </form>
-      <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-      <p style="margin:0 0 10px">${pending ? `<b>${pending}</b> modification${pending > 1 ? 's' : ''} pas encore envoyée${pending > 1 ? 's' : ''}.` : 'Tout est à jour.'}${store.state.lastError ? `<br><span style="color:var(--accent)">${esc(store.state.lastError)}</span>` : ''}</p>
-      <div class="sheet-actions" style="justify-content:flex-start">
-        <button class="btn" id="s-sync">Synchroniser maintenant</button>
+      </form>`;
+  const hr = '<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">';
+
+  dialog.innerHTML = `
+    <div class="sheet-inner">
+      <h2>Réglages</h2>
+      ${c.token ? `
+        <p class="lead" style="margin-bottom:8px">✓ Synchronisation activée sur cet appareil.</p>
+        <p style="margin:0 0 4px">Dernière synchronisation : <b>${fmtSync(last)}</b></p>
+        <p style="margin:0 0 12px;color:var(--ink-2)">${pending ? `${pending} modification${pending > 1 ? 's' : ''} en attente d’envoi.` : 'Tout est à jour.'}${store.state.lastError ? `<br><span style="color:var(--accent)">${esc(store.state.lastError)}</span>` : ''}</p>
+        <div class="sheet-actions" style="justify-content:flex-start;margin-top:0">
+          <button class="btn" id="s-sync">Synchroniser maintenant</button>
+        </div>
+        ${hr}
+        <h3 style="font:650 19px var(--serif);margin:0 0 6px">Ajouter un appareil ou une personne</h3>
+        <p style="margin:0 0 12px;color:var(--ink-2)">Scanne ce QR code avec l’appareil photo de l’autre téléphone ou tablette : l’appli s’ouvre déjà connectée, et vous pourrez ajouter des recettes tous les deux.</p>
+        <div id="s-qr-box"></div>
+        <div class="sheet-actions" style="justify-content:flex-start;margin-top:0">
+          <button class="btn primary" id="s-qr">Afficher le QR code</button>
+          <button class="btn" id="s-copy">Copier le lien</button>
+        </div>
+        <p style="font-size:13px;color:var(--ink-2);margin:10px 0 0">🔒 Ce QR code donne le droit de modifier tes recettes : ne le montre qu’à ta famille.</p>
+        ${hr}
+        <details>
+          <summary style="cursor:pointer;font-weight:600">Connexion GitHub</summary>
+          ${tokenSteps}
+          ${tokenForm}
+        </details>
+      ` : `
+        <p class="lead">Pour que les ajouts apparaissent sur tous vos appareils, l’appli les enregistre dans le dépôt GitHub.</p>
+        <form id="s-join" class="field">
+          <label for="s-join-in">On t’a envoyé un lien ou un QR code ?</label>
+          <span class="hint">Scanne le QR code avec l’appareil photo, ou colle le lien ici.</span>
+          <input type="text" id="s-join-in" placeholder="https://…#setup=…" autocapitalize="off" autocomplete="off">
+          <button class="btn primary" type="submit" style="margin-top:8px;align-self:flex-start">Se connecter</button>
+        </form>
+        ${hr}
+        <details>
+          <summary style="cursor:pointer;font-weight:600">Sinon, créer un jeton (2 min)</summary>
+          ${tokenSteps}
+        </details>
+        ${tokenForm}
+        ${pending ? `<p style="margin:14px 0 0">${pending} modification${pending > 1 ? 's' : ''} pour l’instant seulement sur cet appareil.</p>` : ''}
+      `}
+      ${hr}
+      <div class="sheet-actions" style="justify-content:flex-start;margin-top:0">
         <button class="btn" id="s-export">Exporter mes recettes (.json)</button>
         <button class="btn ghost" id="s-close">Fermer</button>
       </div>
     </div>`;
   dialog.showModal();
   $('#s-close', dialog).onclick = () => dialog.close();
-  $('#s-forget', dialog)?.addEventListener('click', () => { store.setConfig({ ...c, token: '' }); toast('Jeton oublié sur cet appareil'); openSettings(); });
-  $('#s-sync', dialog).onclick = async () => { await store.refresh(); await store.sync(); toast(store.state.lastError || 'Synchronisé'); openSettings(); };
+  $('#s-forget', dialog)?.addEventListener('click', () => {
+    if (!confirm('Oublier le jeton sur cet appareil ? Les ajouts ne seront plus synchronisés.')) return;
+    store.setConfig({ ...c, token: '' }); toast('Jeton oublié sur cet appareil'); openSettings();
+  });
+  $('#s-sync', dialog)?.addEventListener('click', async () => { await store.refresh(); await store.sync(); toast(store.state.lastError || 'Synchronisé ✓'); openSettings(); });
+  $('#s-qr', dialog)?.addEventListener('click', async (e) => {
+    const box = $('#s-qr-box', dialog);
+    if (box.innerHTML) { box.innerHTML = ''; e.target.textContent = 'Afficher le QR code'; return; }
+    const { default: qrcode } = await import('./vendor/qrcode.js');
+    const qr = qrcode(0, 'M');
+    qr.addData(store.setupLink());
+    qr.make();
+    box.innerHTML = `<div style="background:#fff;padding:14px;border-radius:14px;width:min(280px,100%);margin:0 0 12px">${qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true })}</div>`;
+    $('svg', box).style.cssText = 'width:100%;height:auto;display:block';
+    e.target.textContent = 'Masquer le QR code';
+  });
+  $('#s-copy', dialog)?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(store.setupLink()); toast('Lien copié. Envoie-le uniquement à ta famille.'); }
+    catch { prompt('Copie ce lien :', store.setupLink()); }
+  });
+  $('#s-join', dialog)?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!store.applySetup($('#s-join-in', dialog).value)) { toast('Lien non reconnu. Vérifie qu’il est complet.', 5000); return; }
+    await connectAfterSetup();
+  });
   $('#s-export', dialog).onclick = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([store.exportJSON()], { type: 'application/json' }));
@@ -692,6 +762,19 @@ function openSettings() {
       dialog.close();
     } catch (err) { toast(err.message, 6000); }
   });
+}
+
+async function connectAfterSetup() {
+  try {
+    await store.testToken();
+    await store.refresh();
+    await store.sync();
+    if (dialog.open) dialog.close();
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    toast(standalone ? 'Connecté ✓ Tu peux ajouter des recettes.' : 'Connecté ✓ Installe maintenant l’appli sur l’écran d’accueil.', 6000);
+  } catch (err) {
+    toast(`Connexion impossible : ${err.message}`, 6000);
+  }
 }
 
 // ---------- Indicateur de synchro ----------
@@ -732,6 +815,13 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Partage vers l'appli (Android) : ?url=… ou ?text=…
 const params = new URLSearchParams(location.search);
 const sharedUrl = params.get('url') || (params.get('text') || '').match(/https?:\/\/\S+/)?.[0];
+
+const setupMatch = location.hash.match(/^#setup=([A-Za-z0-9_-]+)/);
+if (setupMatch) {
+  history.replaceState(null, '', location.pathname + location.search + '#/');
+  if (store.applySetup(setupMatch[1])) setTimeout(connectAfterSetup, 300);
+  else setTimeout(() => toast('Lien de configuration invalide', 5000), 300);
+}
 
 route();
 store.init().then(async () => {

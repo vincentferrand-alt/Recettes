@@ -57,6 +57,34 @@ export function rawUrl(path) {
   return `https://raw.githubusercontent.com/${c.owner}/${c.repo}/${c.branch}/${path}`;
 }
 
+export function lastSync() {
+  const v = localStorage.getItem('recettes.lastSync');
+  return v ? new Date(v) : null;
+}
+function markSynced() { localStorage.setItem('recettes.lastSync', new Date().toISOString()); }
+
+// Code de configuration à partager (QR code / lien) : contient le jeton, à ne donner qu'à la famille.
+export function setupCode() {
+  const c = getConfig();
+  const json = JSON.stringify({ o: c.owner, r: c.repo, b: c.branch, t: c.token });
+  return b64FromUtf8(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function setupLink() {
+  const base = location.origin + location.pathname.replace(/index\.html$/, '');
+  return `${base}#setup=${setupCode()}`;
+}
+// Accepte un lien complet ou le code seul. Renvoie true si la configuration a été appliquée.
+export function applySetup(input) {
+  const m = String(input || '').trim().match(/(?:#setup=)?([A-Za-z0-9_-]{20,})\s*$/);
+  if (!m) return false;
+  try {
+    const j = JSON.parse(utf8FromB64(m[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!j.t || !j.o || !j.r) return false;
+    setConfig({ ...getConfig(), owner: j.o, repo: j.r, branch: j.b || 'main', token: j.t });
+    return true;
+  } catch { return false; }
+}
+
 // ---------- Etat ----------
 let remote = [];                 // dernière version connue du dépôt
 let edits = { upserts: {}, deletes: [] }; // modifications pas encore envoyées
@@ -178,6 +206,7 @@ export async function refresh() {
     remote = Array.isArray(list) ? list : list.recipes || [];
     await kvSet('remote', remote);
     state.lastError = null;
+    if (c.token) markSynced();
   } catch (e) {
     console.warn(e);
     state.lastError = navigator.onLine ? e.message : 'Hors ligne';
@@ -271,6 +300,7 @@ export async function sync() {
     edits = { upserts: {}, deletes: [] };
     await Promise.all([kvSet('remote', remote), kvSet('edits', edits)]);
     state.lastError = null;
+    markSynced();
   } catch (e) {
     console.error(e);
     state.lastError = e.status === 401 ? 'Jeton GitHub invalide ou expiré' : (navigator.onLine ? e.message : 'Hors ligne');

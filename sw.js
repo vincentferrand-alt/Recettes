@@ -3,7 +3,7 @@ const VERSION = '__BUILD__';
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = 'runtime-v1';
 const ASSETS = [
-  './', 'index.html', 'css/app.css', 'js/app.js', 'js/store.js', 'js/importers.js', 'js/photos.js', 'js/zip.js',
+  './', 'index.html', 'css/app.css', 'js/app.js', 'js/store.js', 'js/importers.js', 'js/photos.js', 'js/zip.js', 'js/vendor/qrcode.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
