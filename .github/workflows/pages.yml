@@ -29,6 +29,13 @@ jobs:
         with:
           node-version: 22
 
+      - name: Table nutritionnelle Ciqual (une seule fois)
+        run: |
+          if [ ! -f data/ciqual.json ]; then
+            pip install --quiet pandas xlrd
+            python scripts/build-ciqual.py
+          fi
+
       - name: Photos libres de droits pour les recettes sans photo
         run: node scripts/default-photos.mjs
 
